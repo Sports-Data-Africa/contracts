@@ -25,9 +25,7 @@ func init() {
 	Register(&HandballWinningMarginRule{})
 }
 
-// ----------------------------------------------------------------------------
 // Handball 1X2 (EVENT_END - Regulation 60 mins)
-// ----------------------------------------------------------------------------
 type Handball1X2Rule struct{}
 
 func (r *Handball1X2Rule) Key() MarketRuleKey {
@@ -53,9 +51,7 @@ func (r *Handball1X2Rule) Evaluate(state CanonicalEventState, bet BetSelection) 
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Handball Moneyline (EVENT_END)
-// ----------------------------------------------------------------------------
 type HandballMoneylineRule struct{}
 
 func (r *HandballMoneylineRule) Key() MarketRuleKey {
@@ -81,9 +77,7 @@ func (r *HandballMoneylineRule) Evaluate(state CanonicalEventState, bet BetSelec
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Handball Handicap (EVENT_END)
-// ----------------------------------------------------------------------------
 type HandballHandicapRule struct{}
 
 func (r *HandballHandicapRule) Key() MarketRuleKey {
@@ -118,10 +112,7 @@ func (r *HandballHandicapRule) Evaluate(state CanonicalEventState, bet BetSelect
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Handball Total Goals (INSTANT_IRREVERSIBLE)
-// Supports both PeriodFullTime (DomainScore) and PeriodHalfTime (DomainPeriodScore)
-// ----------------------------------------------------------------------------
 type HandballTotalsRule struct {
 	Period string
 	Team   string // "" for match, "HOME" for home team, "AWAY" for away team
@@ -226,9 +217,7 @@ func (r *HandballTotalsRule) Evaluate(state CanonicalEventState, bet BetSelectio
 	return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: r.RequiredDomain()}
 }
 
-// ----------------------------------------------------------------------------
 // Handball Half Time 1X2 (PERIOD_END)
-// ----------------------------------------------------------------------------
 type HandballHT1X2Rule struct {
 	MarketCode string
 }
@@ -278,9 +267,7 @@ func (r *HandballHT1X2Rule) Evaluate(state CanonicalEventState, bet BetSelection
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingPeriodEnd, RequiredDomain: DomainPeriodScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Draw No Bet (EVENT_END)
-// ----------------------------------------------------------------------------
 type HandballDNBRule struct{}
 
 func (r *HandballDNBRule) Key() MarketRuleKey {
@@ -305,9 +292,7 @@ func (r *HandballDNBRule) Evaluate(state CanonicalEventState, bet BetSelection) 
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Double Chance (EVENT_END)
-// ----------------------------------------------------------------------------
 type HandballDoubleChanceRule struct{}
 
 func (r *HandballDoubleChanceRule) Key() MarketRuleKey {
@@ -331,9 +316,7 @@ func (r *HandballDoubleChanceRule) Evaluate(state CanonicalEventState, bet BetSe
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Odd/Even Total Goals (EVENT_END)
-// ----------------------------------------------------------------------------
 type HandballOddEvenRule struct{}
 
 func (r *HandballOddEvenRule) Key() MarketRuleKey {
@@ -356,10 +339,8 @@ func (r *HandballOddEvenRule) Evaluate(state CanonicalEventState, bet BetSelecti
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Handball Winning Margin Bands (EVENT_END)
 // Selections: HOME_1_2, HOME_3_5, HOME_6_8, HOME_9_PLUS, AWAY_1_2, AWAY_3_5, AWAY_6_8, AWAY_9_PLUS, DRAW
-// ----------------------------------------------------------------------------
 type HandballWinningMarginRule struct{}
 
 func (r *HandballWinningMarginRule) Key() MarketRuleKey {

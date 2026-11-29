@@ -25,9 +25,7 @@ func init() {
 	Register(&IceHockeyHighestScoringPeriodRule{})
 }
 
-// ----------------------------------------------------------------------------
 // Regulation 1X2 (EVENT_END - EXCLUDES OT and Shootout)
-// ----------------------------------------------------------------------------
 type IceHockeyRegulation1X2Rule struct{}
 
 func (r *IceHockeyRegulation1X2Rule) Key() MarketRuleKey {
@@ -63,9 +61,7 @@ func (r *IceHockeyRegulation1X2Rule) Evaluate(state CanonicalEventState, bet Bet
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Moneyline (EVENT_END - INCLUDES Overtime and Shootout)
-// ----------------------------------------------------------------------------
 type IceHockeyMoneylineRule struct {
 	IncludesOT bool
 	IncludesSO bool
@@ -91,9 +87,7 @@ func (r *IceHockeyMoneylineRule) Evaluate(state CanonicalEventState, bet BetSele
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Puck Line (EVENT_END - includes overtime)
-// ----------------------------------------------------------------------------
 type IceHockeyPuckLineRule struct {
 	IncludesOT bool
 }
@@ -130,9 +124,7 @@ func (r *IceHockeyPuckLineRule) Evaluate(state CanonicalEventState, bet BetSelec
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Totals Over/Under (INSTANT_IRREVERSIBLE)
-// ----------------------------------------------------------------------------
 type IceHockeyTotalsRule struct {
 	Period     string
 	IncludesOT bool
@@ -177,9 +169,7 @@ func (r *IceHockeyTotalsRule) Evaluate(state CanonicalEventState, bet BetSelecti
 	return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainScore}
 }
 
-// ----------------------------------------------------------------------------
 // Period 1X2 (PERIOD_END)
-// ----------------------------------------------------------------------------
 type IceHockeyPeriod1X2Rule struct {
 	Period string // PERIOD1, PERIOD2, PERIOD3
 }
@@ -218,9 +208,7 @@ func (r *IceHockeyPeriod1X2Rule) Evaluate(state CanonicalEventState, bet BetSele
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingPeriodEnd, RequiredDomain: DomainPeriodScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Period Totals (INSTANT_IRREVERSIBLE / PERIOD_END)
-// ----------------------------------------------------------------------------
 type IceHockeyPeriodTotalsRule struct {
 	Period string
 }
@@ -278,9 +266,7 @@ func (r *IceHockeyPeriodTotalsRule) Evaluate(state CanonicalEventState, bet BetS
 	return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainPeriodScore}
 }
 
-// ----------------------------------------------------------------------------
 // Odd/Even Total Goals (EVENT_END)
-// ----------------------------------------------------------------------------
 type IceHockeyOddEvenRule struct{}
 
 func (r *IceHockeyOddEvenRule) Key() MarketRuleKey {
@@ -303,9 +289,7 @@ func (r *IceHockeyOddEvenRule) Evaluate(state CanonicalEventState, bet BetSelect
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Team Totals (INSTANT_IRREVERSIBLE)
-// ----------------------------------------------------------------------------
 type IceHockeyTeamTotalsRule struct {
 	Team string // "HOME" or "AWAY"
 }
@@ -356,9 +340,7 @@ func (r *IceHockeyTeamTotalsRule) Evaluate(state CanonicalEventState, bet BetSel
 	return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainScore}
 }
 
-// ----------------------------------------------------------------------------
 // Highest Scoring Period (EVENT_END - P1, P2, P3, EQUAL)
-// ----------------------------------------------------------------------------
 type IceHockeyHighestScoringPeriodRule struct{}
 
 func (r *IceHockeyHighestScoringPeriodRule) Key() MarketRuleKey {

@@ -16,9 +16,7 @@ func init() {
 	Register(&RugbyTotalTriesRule{})
 }
 
-// ----------------------------------------------------------------------------
 // Rugby 1X2 / 3-Way (EVENT_END - Regulation 80 mins)
-// ----------------------------------------------------------------------------
 type Rugby1X2Rule struct{}
 
 func (r *Rugby1X2Rule) Key() MarketRuleKey {
@@ -44,9 +42,7 @@ func (r *Rugby1X2Rule) Evaluate(state CanonicalEventState, bet BetSelection) Set
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Rugby Moneyline (EVENT_END - includes Extra Time if played)
-// ----------------------------------------------------------------------------
 type RugbyMoneylineRule struct {
 	IncludesET bool
 }
@@ -74,9 +70,7 @@ func (r *RugbyMoneylineRule) Evaluate(state CanonicalEventState, bet BetSelectio
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Rugby Handicap (EVENT_END)
-// ----------------------------------------------------------------------------
 type RugbyHandicapRule struct{}
 
 func (r *RugbyHandicapRule) Key() MarketRuleKey {
@@ -111,9 +105,7 @@ func (r *RugbyHandicapRule) Evaluate(state CanonicalEventState, bet BetSelection
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Rugby Total Points (INSTANT_IRREVERSIBLE)
-// ----------------------------------------------------------------------------
 type RugbyTotalsRule struct{}
 
 func (r *RugbyTotalsRule) Key() MarketRuleKey {
@@ -155,9 +147,7 @@ func (r *RugbyTotalsRule) Evaluate(state CanonicalEventState, bet BetSelection) 
 	return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainScore}
 }
 
-// ----------------------------------------------------------------------------
 // Rugby Half Time 1X2 (PERIOD_END)
-// ----------------------------------------------------------------------------
 type RugbyHT1X2Rule struct{}
 
 func (r *RugbyHT1X2Rule) Key() MarketRuleKey {
@@ -190,9 +180,7 @@ func (r *RugbyHT1X2Rule) Evaluate(state CanonicalEventState, bet BetSelection) S
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingPeriodEnd, RequiredDomain: DomainPeriodScore, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Rugby Total Tries (EVENT_END - DomainTeamStats)
-// ----------------------------------------------------------------------------
 type RugbyTotalTriesRule struct{}
 
 func (r *RugbyTotalTriesRule) Key() MarketRuleKey {

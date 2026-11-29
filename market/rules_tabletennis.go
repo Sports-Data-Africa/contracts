@@ -24,9 +24,7 @@ func init() {
 	Register(&TableTennisOddEvenRule{})
 }
 
-// ----------------------------------------------------------------------------
 // Table Tennis Match Winner (EVENT_END)
-// ----------------------------------------------------------------------------
 type TableTennisMatchWinnerRule struct{}
 
 func (r *TableTennisMatchWinnerRule) Key() MarketRuleKey {
@@ -49,9 +47,7 @@ func (r *TableTennisMatchWinnerRule) Evaluate(state CanonicalEventState, bet Bet
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainGames, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Game Winner (Game 1..5) (PERIOD_END)
-// ----------------------------------------------------------------------------
 type TableTennisGameWinnerRule struct {
 	GameNumber int
 	Period     string
@@ -109,9 +105,7 @@ func (r *TableTennisGameWinnerRule) Evaluate(state CanonicalEventState, bet BetS
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingPeriodEnd, RequiredDomain: DomainPoints, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Total Match Points (INSTANT_IRREVERSIBLE)
-// ----------------------------------------------------------------------------
 type TableTennisTotalPointsRule struct{}
 
 func (r *TableTennisTotalPointsRule) Key() MarketRuleKey {
@@ -157,9 +151,7 @@ func (r *TableTennisTotalPointsRule) Evaluate(state CanonicalEventState, bet Bet
 	return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainPoints}
 }
 
-// ----------------------------------------------------------------------------
 // Point Handicap (EVENT_END)
-// ----------------------------------------------------------------------------
 type TableTennisPointHandicapRule struct{}
 
 func (r *TableTennisPointHandicapRule) Key() MarketRuleKey {
@@ -199,9 +191,7 @@ func (r *TableTennisPointHandicapRule) Evaluate(state CanonicalEventState, bet B
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainPoints, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Game Handicap (EVENT_END)
-// ----------------------------------------------------------------------------
 type TableTennisGameHandicapRule struct{}
 
 func (r *TableTennisGameHandicapRule) Key() MarketRuleKey {
@@ -236,9 +226,7 @@ func (r *TableTennisGameHandicapRule) Evaluate(state CanonicalEventState, bet Be
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainGames, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Correct Score (EVENT_END)
-// ----------------------------------------------------------------------------
 type TableTennisCorrectScoreRule struct{}
 
 func (r *TableTennisCorrectScoreRule) Key() MarketRuleKey {
@@ -261,9 +249,7 @@ func (r *TableTennisCorrectScoreRule) Evaluate(state CanonicalEventState, bet Be
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainGames, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Odd/Even Total Games (EVENT_END)
-// ----------------------------------------------------------------------------
 type TableTennisOddEvenRule struct{}
 
 func (r *TableTennisOddEvenRule) Key() MarketRuleKey {

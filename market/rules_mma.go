@@ -14,9 +14,7 @@ func init() {
 	Register(&MMAGoesDistanceRule{})
 }
 
-// ----------------------------------------------------------------------------
 // Fight Winner (EVENT_END with NO CONTEST / DRAW handling)
-// ----------------------------------------------------------------------------
 type MMAFightWinnerRule struct{}
 
 func (r *MMAFightWinnerRule) Key() MarketRuleKey {
@@ -56,9 +54,7 @@ func (r *MMAFightWinnerRule) Evaluate(state CanonicalEventState, bet BetSelectio
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainRounds, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Method of Victory (EVENT_END)
-// ----------------------------------------------------------------------------
 type MMAMethodOfVictoryRule struct{}
 
 func (r *MMAMethodOfVictoryRule) Key() MarketRuleKey {
@@ -94,9 +90,7 @@ func (r *MMAMethodOfVictoryRule) Evaluate(state CanonicalEventState, bet BetSele
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainRounds, EvaluatedAt: time.Now()}
 }
 
-// ----------------------------------------------------------------------------
 // Total Rounds (INSTANT_IRREVERSIBLE)
-// ----------------------------------------------------------------------------
 type MMATotalRoundsRule struct{}
 
 func (r *MMATotalRoundsRule) Key() MarketRuleKey {
@@ -149,9 +143,7 @@ func (r *MMATotalRoundsRule) Evaluate(state CanonicalEventState, bet BetSelectio
 	return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainRounds}
 }
 
-// ----------------------------------------------------------------------------
 // Fight Goes Distance (EVENT_END)
-// ----------------------------------------------------------------------------
 type MMAGoesDistanceRule struct{}
 
 func (r *MMAGoesDistanceRule) Key() MarketRuleKey {

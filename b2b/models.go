@@ -4,40 +4,30 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Sports-Data-Africa/contracts/canonical"
 	"github.com/Sports-Data-Africa/contracts/events"
 )
 
-// Allowed B2B Sports (Strict 8-Sport Client Whitelist)
+// Allowed B2B Sports (All 12 Platform-Released Canonical Sports; ID 12 reserved)
 const (
-	SportFootball   = 1
-	SportIceHockey  = 2
-	SportBasketball = 3
-	SportTennis     = 4
-	SportVolleyball = 6
-	SportRugby      = 7
-	SportMMA        = 9
-	SportCricket    = 66
-
-	// Internal/Staging Only
-	SportTableTennis = 10
+	SportFootball         = canonical.SportIDFootball
+	SportBasketball       = canonical.SportIDBasketball
+	SportTennis           = canonical.SportIDTennis
+	SportIceHockey        = canonical.SportIDIceHockey
+	SportVolleyball       = canonical.SportIDVolleyball
+	SportMMA              = canonical.SportIDMMA
+	SportRugby            = canonical.SportIDRugby
+	SportCricket          = canonical.SportIDCricket
+	SportAmericanFootball = canonical.SportIDAmericanFootball
+	SportHandball         = canonical.SportIDHandball
+	SportBaseball         = canonical.SportIDBaseball
+	SportTableTennis      = canonical.SportIDTableTennis
 )
 
-var allowedB2BSports = map[int]string{
-	SportFootball:   "Football",
-	SportIceHockey:  "Ice Hockey",
-	SportBasketball: "Basketball",
-	SportTennis:     "Tennis",
-	SportVolleyball: "Volleyball",
-	SportRugby:      "Rugby",
-	SportMMA:        "MMA",
-	SportCricket:    "Cricket",
-}
-
-// IsSportAllowedForB2B checks if a sport is eligible for B2B client exposure.
-// Sport 10 (Table Tennis) returns false — internal only.
+// IsSportAllowedForB2B delegates directly to the authoritative canonical released-sport registry
+// so B2B exposure stays in sync with all 12 platform sports (IDs 1..11, 13).
 func IsSportAllowedForB2B(sportID int) bool {
-	_, ok := allowedB2BSports[sportID]
-	return ok
+	return canonical.IsSportClientReleased(sportID)
 }
 
 var ErrSportNotEligibleForB2B = errors.New("ERR_SPORT_NOT_ELIGIBLE_FOR_B2B")
@@ -53,9 +43,9 @@ type B2BMarketOddsUpdate struct {
 }
 
 type B2BMarket struct {
-	Code       string         `json:"code"`       // Canonical market code (e.g. "1X2")
-	Version    int64          `json:"version"`    // Sovereign monotonic market version
-	Suspended  bool           `json:"suspended"`  // Suspension status
+	Code       string         `json:"code"`      // Canonical market code (e.g. "1X2")
+	Version    int64          `json:"version"`   // Sovereign monotonic market version
+	Suspended  bool           `json:"suspended"` // Suspension status
 	Selections []B2BSelection `json:"selections"`
 }
 
@@ -66,13 +56,13 @@ type B2BSelection struct {
 
 // B2BFixtureSnapshot is the public representation of a fixture.
 type B2BFixtureSnapshot struct {
-	FixtureID      int64     `json:"fixture_id"`      // SDA Canonical Fixture ID
-	CompetitionID  int64     `json:"competition_id"`  // SDA Canonical Competition ID (>= 100001)
+	FixtureID      int64     `json:"fixture_id"`     // SDA Canonical Fixture ID
+	CompetitionID  int64     `json:"competition_id"` // SDA Canonical Competition ID (>= 100001)
 	SportID        int       `json:"sport_id"`
 	HomeTeam       string    `json:"home_team"`
 	AwayTeam       string    `json:"away_team"`
 	StartTime      time.Time `json:"start_time"`
-	Status         string    `json:"status"`          // "PREMATCH", "LIVE", "FINISHED"
+	Status         string    `json:"status"` // "PREMATCH", "LIVE", "FINISHED"
 	ScoreHome      int       `json:"score_home"`
 	ScoreAway      int       `json:"score_away"`
 	PeriodName     string    `json:"period_name,omitempty"`
@@ -95,13 +85,13 @@ type B2BTicketResponse struct {
 // B2BSettlementEvent is the public settlement webhook payload delivered to clients.
 // Cryptographic HMAC-SHA256 signature is delivered in headers (X-SDA-Signature).
 type B2BSettlementEvent struct {
-	Event     string            `json:"event"`      // "BET_SETTLED"
-	FixtureID int64             `json:"fixture_id"` // SDA Canonical ID
-	TicketID  string            `json:"ticket_id"`  // Client ticket reference
-	Result    B2BMatchResult    `json:"result"`
-	Status    string            `json:"status"`     // "WON", "LOST", "VOID"
-	Payout    float64           `json:"payout"`
-	SettledAt int64             `json:"settled_at"` // Unix epoch timestamp
+	Event     string         `json:"event"`      // "BET_SETTLED"
+	FixtureID int64          `json:"fixture_id"` // SDA Canonical ID
+	TicketID  string         `json:"ticket_id"`  // Client ticket reference
+	Result    B2BMatchResult `json:"result"`
+	Status    string         `json:"status"` // "WON", "LOST", "VOID"
+	Payout    float64        `json:"payout"`
+	SettledAt int64          `json:"settled_at"` // Unix epoch timestamp
 }
 
 type B2BMatchResult struct {

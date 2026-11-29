@@ -179,19 +179,51 @@ func TestB2BTicketResponse_ProviderLeakage(t *testing.T) {
 	AssertNoProviderLeakage(t, serialized)
 }
 
-func TestTableTennis_BlockedFromB2B(t *testing.T) {
-	ttEvent := &events.InternalMarketOddsUpdatedEvent{
-		EventID:        "evt-tt-1",
-		FixtureID:      88009999,
-		SportID:        b2b.SportTableTennis, // 10
-		CommercialFeed: events.CommercialFeedSportybet,
-		MarketCode:     "MATCH_WINNER",
-		MarketVersion:  1,
+func TestReservedAndUnknownSports_BlockedFromB2B(t *testing.T) {
+	for _, blockedID := range []int{0, 12, 66, 99} {
+		ev := &events.InternalMarketOddsUpdatedEvent{
+			EventID:        "evt-blocked-1",
+			FixtureID:      88009999,
+			SportID:        blockedID,
+			CommercialFeed: events.CommercialFeedSportybet,
+			MarketCode:     "MATCH_WINNER",
+			MarketVersion:  1,
+		}
+		if _, err := b2b.ToB2BMarketOddsUpdate(ev); err != b2b.ErrSportNotEligibleForB2B {
+			t.Fatalf("Expected ErrSportNotEligibleForB2B for sport ID %d, got %v", blockedID, err)
+		}
 	}
+}
 
-	_, err := b2b.ToB2BMarketOddsUpdate(ttEvent)
-	if err != b2b.ErrSportNotEligibleForB2B {
-		t.Fatalf("Expected ErrSportNotEligibleForB2B for Table Tennis (ID 10), got %v", err)
+func TestB2BAllowedSportIDsMatchCanonicalRegistry(t *testing.T) {
+	cases := []struct {
+		name string
+		id   int
+	}{
+		{"football", b2b.SportFootball},
+		{"basketball", b2b.SportBasketball},
+		{"tennis", b2b.SportTennis},
+		{"ice hockey", b2b.SportIceHockey},
+		{"volleyball", b2b.SportVolleyball},
+		{"mma", b2b.SportMMA},
+		{"rugby", b2b.SportRugby},
+		{"cricket", b2b.SportCricket},
+		{"american football", b2b.SportAmericanFootball},
+		{"handball", b2b.SportHandball},
+		{"baseball", b2b.SportBaseball},
+		{"table tennis", b2b.SportTableTennis},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if !b2b.IsSportAllowedForB2B(tc.id) {
+				t.Fatalf("canonical B2B sport %s (id=%d) was rejected", tc.name, tc.id)
+			}
+		})
+	}
+	for _, id := range []int{0, 12, 66, 99} {
+		if b2b.IsSportAllowedForB2B(id) {
+			t.Errorf("non-canonical/reserved sport id %d must be rejected from B2B", id)
+		}
 	}
 }
 

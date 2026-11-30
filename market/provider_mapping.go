@@ -380,7 +380,7 @@ func mapSportyBet(sportID int, rawID, normDesc, rawSel string) (string, string, 
 
 		// 3. Draw No Bet
 		case rawID == "64" || strings.Contains(normDesc, "draw no bet") || strings.Contains(normDesc, "dnb"):
-			if strings.Contains(normDesc, "1st half") || strings.Contains(normDesc, "first half") || strings.Contains(normDesc, "ht") {
+			if hasHalfTimeHint(normDesc) {
 				return "FB_HT_DNB", PeriodHalfTime, normSel
 			}
 			return "FB_DNB", PeriodFullTime, normSel
@@ -867,6 +867,39 @@ func mapSportyBet(sportID int, rawID, normDesc, rawSel string) (string, string, 
 	return "", "", ""
 }
 
+// hasHalfTimeHint returns true only when normDesc explicitly refers to 1st Half / Half-Time
+// using whole-word token matching for short abbreviations ("ht", "1h") so team names like
+// "Shakhtar", "Brighton", "Eintracht", or "Utrecht" never falsely match PeriodHalfTime.
+func hasHalfTimeHint(normDesc string) bool {
+	if strings.Contains(normDesc, "1st half") || strings.Contains(normDesc, "1st_half") ||
+		strings.Contains(normDesc, "first half") || strings.Contains(normDesc, "first_half") ||
+		strings.Contains(normDesc, "half time") || strings.Contains(normDesc, "half-time") ||
+		strings.Contains(normDesc, "halftime") {
+		return true
+	}
+	return containsWordToken(normDesc, "ht") || containsWordToken(normDesc, "1h")
+}
+
+func hasSecondHalfHint(normDesc string) bool {
+	if strings.Contains(normDesc, "2nd half") || strings.Contains(normDesc, "2nd_half") ||
+		strings.Contains(normDesc, "second half") || strings.Contains(normDesc, "second_half") {
+		return true
+	}
+	return containsWordToken(normDesc, "2h")
+}
+
+func containsWordToken(s, token string) bool {
+	fields := strings.FieldsFunc(s, func(r rune) bool {
+		return !((r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'))
+	})
+	for _, f := range fields {
+		if f == token {
+			return true
+		}
+	}
+	return false
+}
+
 func mapOdibets(sportID int, rawID, normDesc, rawSel string) (string, string, string) {
 	normSel := normalizeSelection(rawSel)
 
@@ -880,46 +913,65 @@ func mapOdibets(sportID int, rawID, normDesc, rawSel string) (string, string, st
 		switch {
 		case (strings.Contains(normDesc, "result") || strings.Contains(normDesc, "1x2")) &&
 			(strings.Contains(normDesc, "both teams to score") || strings.Contains(normDesc, "btts") || strings.Contains(normDesc, "gg/ng") || strings.Contains(normDesc, "gg")):
+			if hasHalfTimeHint(normDesc) || hasSecondHalfHint(normDesc) {
+				return "", "", ""
+			}
 			return "FB_RESULT_BTTS", PeriodFullTime, rawSel
 		case (strings.Contains(normDesc, "result") || strings.Contains(normDesc, "1x2")) &&
-			(strings.Contains(normDesc, "over/under") || strings.Contains(normDesc, "total goals") || strings.Contains(normDesc, "totals")):
+			(strings.Contains(normDesc, "over/under") || strings.Contains(normDesc, "total goals") || strings.Contains(normDesc, "totals") || strings.Contains(normDesc, "total")):
+			if hasHalfTimeHint(normDesc) || hasSecondHalfHint(normDesc) {
+				return "", "", ""
+			}
 			return "FB_RESULT_TOTALS", PeriodFullTime, rawSel
 		case (strings.Contains(normDesc, "both teams to score") || strings.Contains(normDesc, "btts") || strings.Contains(normDesc, "gg/ng") || strings.Contains(normDesc, "gg")) &&
-			(strings.Contains(normDesc, "over/under") || strings.Contains(normDesc, "total goals") || strings.Contains(normDesc, "totals")):
+			(strings.Contains(normDesc, "over/under") || strings.Contains(normDesc, "total goals") || strings.Contains(normDesc, "totals") || strings.Contains(normDesc, "total")):
+			if hasHalfTimeHint(normDesc) || hasSecondHalfHint(normDesc) {
+				return "", "", ""
+			}
 			return "FB_BTTS_TOTALS", PeriodFullTime, rawSel
-		case rawID == "10" || strings.Contains(normDesc, "double chance"):
-			if strings.Contains(normDesc, "1st half") || strings.Contains(normDesc, "first half") || strings.Contains(normDesc, "half time") || strings.Contains(normDesc, "ht") || strings.Contains(normDesc, "1h") {
+		case rawID == "10" || rawID == "63" || strings.Contains(normDesc, "double chance"):
+			if rawID == "63" || hasHalfTimeHint(normDesc) {
 				return "FB_HT_DOUBLE_CHANCE", PeriodHalfTime, normalizeDoubleChance(rawSel)
 			}
 			return "FB_DOUBLE_CHANCE", PeriodFullTime, normalizeDoubleChance(rawSel)
 		case rawID == "64" || strings.Contains(normDesc, "draw no bet") || strings.Contains(normDesc, "dnb"):
-			if strings.Contains(normDesc, "1st half") || strings.Contains(normDesc, "first half") || strings.Contains(normDesc, "half time") || strings.Contains(normDesc, "ht") || strings.Contains(normDesc, "1h") {
+			if rawID == "64" || hasHalfTimeHint(normDesc) {
 				return "FB_HT_DNB", PeriodHalfTime, normSel
 			}
 			return "FB_DNB", PeriodFullTime, normSel
 		case rawID == "29" || rawID == "75" || rawID == "95" || strings.Contains(normDesc, "gg/ng") || strings.Contains(normDesc, "both teams to score") || strings.Contains(normDesc, "btts") || normDesc == "gg":
-			if rawID == "75" || strings.Contains(normDesc, "1st half") || strings.Contains(normDesc, "1st_half") || strings.Contains(normDesc, "first half") || strings.Contains(normDesc, "first_half") || strings.Contains(normDesc, "half time") || strings.Contains(normDesc, "ht") || strings.Contains(normDesc, "1h") {
+			if rawID == "75" || hasHalfTimeHint(normDesc) {
 				return "FB_HT_BTTS", PeriodHalfTime, normalizeYesNo(rawSel)
 			}
-			if rawID == "95" || strings.Contains(normDesc, "2nd half") || strings.Contains(normDesc, "2nd_half") || strings.Contains(normDesc, "second half") || strings.Contains(normDesc, "second_half") || strings.Contains(normDesc, "2h") {
+			if rawID == "95" || hasSecondHalfHint(normDesc) {
 				return "FB_2H_BTTS", PeriodSecondHalf, normalizeYesNo(rawSel)
 			}
 			return "FB_BTTS", PeriodFullTime, normalizeYesNo(rawSel)
-		case rawID == "1" || rawID == "60" || rawID == "FB_1X2" || strings.Contains(normDesc, "1x2") || strings.Contains(normDesc, "three way") || strings.Contains(normDesc, "3 way") || strings.Contains(normDesc, "match result"):
-			if rawID == "60" || strings.Contains(normDesc, "1st half") || strings.Contains(normDesc, "first half") || strings.Contains(normDesc, "half time") || strings.Contains(normDesc, "ht") || strings.Contains(normDesc, "1h") {
+		case rawID == "1" || rawID == "60" || rawID == "83" || rawID == "FB_1X2" || strings.Contains(normDesc, "1x2") || strings.Contains(normDesc, "three way") || strings.Contains(normDesc, "3 way") || strings.Contains(normDesc, "match result"):
+			if rawID == "60" || hasHalfTimeHint(normDesc) {
 				return "FB_HT_1X2", PeriodHalfTime, normSel
 			}
-			if strings.Contains(normDesc, "2nd half") || strings.Contains(normDesc, "second half") || strings.Contains(normDesc, "2h") {
+			if rawID == "83" || hasSecondHalfHint(normDesc) {
 				return "FB_2H_1X2", PeriodSecondHalf, normSel
 			}
 			return "FB_1X2", PeriodFullTime, normSel
-		case (rawID == "18" || rawID == "FB_TOTAL_GOALS" || strings.Contains(normDesc, "over/under") || strings.Contains(normDesc, "over under") || strings.Contains(normDesc, "totals") || strings.Contains(normDesc, "total goals") || strings.Contains(normDesc, "total")) &&
+		case rawID == "19" || strings.Contains(normDesc, "home total") || strings.Contains(normDesc, "team 1 total") || strings.Contains(normDesc, "home over/under") || strings.Contains(normDesc, "team 1 over/under"):
+			if hasHalfTimeHint(normDesc) {
+				return "FB_HOME_TOTALS_HT", PeriodHalfTime, normalizeOverUnder(rawSel)
+			}
+			return "FB_HOME_TOTALS", PeriodFullTime, normalizeOverUnder(rawSel)
+		case rawID == "20" || strings.Contains(normDesc, "away total") || strings.Contains(normDesc, "team 2 total") || strings.Contains(normDesc, "away over/under") || strings.Contains(normDesc, "team 2 over/under"):
+			if hasHalfTimeHint(normDesc) {
+				return "FB_AWAY_TOTALS_HT", PeriodHalfTime, normalizeOverUnder(rawSel)
+			}
+			return "FB_AWAY_TOTALS", PeriodFullTime, normalizeOverUnder(rawSel)
+		case (rawID == "18" || rawID == "68" || rawID == "90" || rawID == "FB_TOTAL_GOALS" || strings.Contains(normDesc, "over/under") || strings.Contains(normDesc, "over under") || strings.Contains(normDesc, "totals") || strings.Contains(normDesc, "total goals") || strings.Contains(normDesc, "total")) &&
 			!strings.Contains(normDesc, "corner") && !strings.Contains(normDesc, "card") && !strings.Contains(normDesc, "throw") &&
 			!strings.Contains(normDesc, "offside") && !strings.Contains(normDesc, "foul") && !strings.Contains(normDesc, "booking"):
-			if strings.Contains(normDesc, "1st half") || strings.Contains(normDesc, "first half") || strings.Contains(normDesc, "half time") || strings.Contains(normDesc, "ht") || strings.Contains(normDesc, "1h") {
+			if rawID == "68" || hasHalfTimeHint(normDesc) {
 				return "FB_TOTAL_GOALS", PeriodHalfTime, normalizeOverUnder(rawSel)
 			}
-			if strings.Contains(normDesc, "2nd half") || strings.Contains(normDesc, "second half") || strings.Contains(normDesc, "2h") {
+			if rawID == "90" || hasSecondHalfHint(normDesc) {
 				return "FB_TOTAL_GOALS", PeriodSecondHalf, normalizeOverUnder(rawSel)
 			}
 			return "FB_TOTAL_GOALS", PeriodFullTime, normalizeOverUnder(rawSel)

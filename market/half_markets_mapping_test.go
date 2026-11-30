@@ -80,6 +80,35 @@ func TestFootballHalfMarketsMappingAndLiveWorkflow(t *testing.T) {
 		}
 	})
 
+	t.Run("Odibets team totals (19/20) map strictly to FB_HOME_TOTALS/FB_AWAY_TOTALS FT even for Shakhtar/Brighton names", func(t *testing.T) {
+		home := MapProviderMarket(ProviderMarketInput{
+			Provider:       ProviderOddixBets,
+			SportID:        1,
+			RawMarketID:    "19",
+			RawMarketName:  "FC Shakhtar Donetsk total",
+			RawSpecifier:   "total=1.5",
+			Line:           &line05,
+			RawOutcomeID:   "12",
+			RawOutcomeName: "Over 0.5",
+		})
+		if home.CanonicalMarketCode != "FB_HOME_TOTALS" || home.Period != PeriodFullTime {
+			t.Fatalf("expected (FB_HOME_TOTALS, FT) for Shakhtar id=19, got (%q, %q)", home.CanonicalMarketCode, home.Period)
+		}
+		away := MapProviderMarket(ProviderMarketInput{
+			Provider:       ProviderOddixBets,
+			SportID:        1,
+			RawMarketID:    "20",
+			RawMarketName:  "Brighton & Hove Albion total",
+			RawSpecifier:   "total=0.5",
+			Line:           &line05,
+			RawOutcomeID:   "12",
+			RawOutcomeName: "Over 0.5",
+		})
+		if away.CanonicalMarketCode != "FB_AWAY_TOTALS" || away.Period != PeriodFullTime {
+			t.Fatalf("expected (FB_AWAY_TOTALS, FT) for Brighton id=20, got (%q, %q)", away.CanonicalMarketCode, away.Period)
+		}
+	})
+
 	t.Run("SportyBet 1st Half and 2nd Half standard markets map with expected period and live workflow readiness", func(t *testing.T) {
 		cases := []struct {
 			id         string

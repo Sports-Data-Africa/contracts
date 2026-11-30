@@ -22,8 +22,12 @@ type TeamLogoReference struct {
 	Provenance      string     `json:"provenance,omitempty"`        // Source tag (e.g., 'wikimedia', 'nba_cdn', 'provider')
 	Status          string     `json:"status,omitempty"`            // 'VERIFIED', 'UNVERIFIED', 'FAILED'
 	FallbackType    string     `json:"fallback_type,omitempty"`     // 'none', 'monogram', 'provider'
-	HTTPStatus      int        `json:"http_status,omitempty"`       // Last probed HTTP status (e.g., 200, 404)
-	LastVerifiedAt  *time.Time `json:"last_verified_at,omitempty"`  // Timestamp of last active HTTP probe
+	HTTPStatus             int        `json:"http_status,omitempty"`              // Last probed HTTP status (e.g., 200, 404)
+	LastVerifiedAt         *time.Time `json:"last_verified_at,omitempty"`         // Timestamp of last active HTTP probe
+	FallbackProvenance     string     `json:"fallback_provenance,omitempty"`      // Independent source tag for FallbackURL
+	FallbackStatus         string     `json:"fallback_status,omitempty"`          // Independent status: 'VERIFIED', 'UNVERIFIED', 'FAILED'
+	FallbackHTTPStatus     int        `json:"fallback_http_status,omitempty"`     // Last probed HTTP status for FallbackURL
+	FallbackLastVerifiedAt *time.Time `json:"fallback_last_verified_at,omitempty"` // Timestamp of last active HTTP probe for FallbackURL
 }
 
 // CanonicalTeam represents an authoritative, sovereign real-world sports competitor.

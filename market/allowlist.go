@@ -20,118 +20,151 @@ type AllowedMarketPolicy struct {
 var (
 	allowlistMu sync.RWMutex
 
-	// Authoritative list of settleable markets supported post-aiscore decommissioning
+	// legacyMarketAliases resolves deprecated/non-canonical input codes to their single
+	// canonical market code before allowlist evaluation. Provider numeric IDs (e.g. 60100/60200)
+	// live strictly in provider_mapping.go, scoped by provider and sport.
+	legacyMarketAliases = map[string]string{
+		// Football (SportID 1)
+		"1:1X2":                 "FB_1X2",
+		"1:MATCH_RESULT":        "FB_1X2",
+		"1:MATCH_WINNER":        "FB_1X2",
+		"1:2UP":                 "FB_1X2_2UP",
+		"1:1UP":                 "FB_1X2_1UP",
+		"1:OVER_UNDER":          "FB_TOTAL_GOALS",
+		"1:TOTAL_GOALS":         "FB_TOTAL_GOALS",
+		"1:HOME_TOTALS":         "FB_HOME_TOTALS",
+		"1:AWAY_TOTALS":         "FB_AWAY_TOTALS",
+		"1:BTTS":                "FB_BTTS",
+		"1:GG_NG":               "FB_BTTS",
+		"1:BOTH_TEAMS_TO_SCORE": "FB_BTTS",
+		"1:DOUBLE_CHANCE":       "FB_DOUBLE_CHANCE",
+		"1:DRAW_NO_BET":         "FB_DNB",
+		"1:ASIAN_HANDICAP":      "FB_ASIAN_HANDICAP",
+		"1:EUROPEAN_HANDICAP":   "FB_EUROPEAN_HANDICAP",
+		"1:CORRECT_SCORE":       "FB_CORRECT_SCORE",
+		"1:CLEAN_SHEET":         "FB_CLEAN_SHEET",
+		"1:WIN_TO_NIL":          "FB_WIN_TO_NIL",
+		"1:ODD_EVEN":            "FB_ODD_EVEN",
+		"1:TOTAL_ODD_EVEN":      "FB_ODD_EVEN",
+		"1:CORNERS":             "FB_CORNERS_TOTAL",
+		"1:TOTAL_CORNERS":       "FB_CORNERS_TOTAL",
+		"1:CORNERS_OVER_UNDER":  "FB_CORNERS_TOTAL",
+		"1:CORNERS_ODD_EVEN":    "FB_CORNERS_ODD_EVEN",
+		"1:CORNERS_1X2":         "FB_CORNERS_1X2",
+		"1:CARDS":               "FB_CARDS_TOTAL",
+		"1:TOTAL_CARDS":         "FB_CARDS_TOTAL",
+		"1:CARDS_OVER_UNDER":    "FB_CARDS_TOTAL",
+		"1:HT_1X2":              "FB_HT_1X2",
+		"1:1ST_HALF":            "FB_HT_1X2",
+		"1:FIRST_HALF":          "FB_HT_1X2",
+		"1:1ST_HALF_1X2":        "FB_HT_1X2",
+		"1:FIRST_HALF_1X2":      "FB_HT_1X2",
+		"1:HT_OVER_UNDER":       "FB_TOTAL_GOALS",
+		"1:1ST_HALF_OVER_UNDER": "FB_TOTAL_GOALS",
+		"1:FB_2H_TOTAL_GOALS":   "FB_TOTAL_GOALS",
+		"1:1ST_HALF_BTTS":       "FB_HT_BTTS",
+		"1:HT_BTTS":             "FB_HT_BTTS",
+
+		// Basketball (SportID 2)
+		"2:MONEYLINE":    "BB_MONEYLINE",
+		"2:WINNER":       "BB_MONEYLINE",
+		"2:MATCH_WINNER": "BB_MONEYLINE",
+		"2:OVER_UNDER":   "BB_TOTAL_POINTS",
+		"2:TOTAL_POINTS": "BB_TOTAL_POINTS",
+		"2:SPREAD":       "BB_SPREAD",
+		"2:HANDICAP":     "BB_SPREAD",
+
+		// Tennis (SportID 3)
+		"3:MATCH_WINNER": "TN_MATCH_WINNER",
+		"3:WINNER":       "TN_MATCH_WINNER",
+
+		// Ice Hockey (SportID 4)
+		"4:MONEYLINE":    "IH_MONEYLINE",
+		"4:WINNER":       "IH_MONEYLINE",
+		"4:MATCH_WINNER": "IH_MONEYLINE",
+		"4:1X2":          "IH_REGULATION_1X2",
+
+		// Volleyball (SportID 5)
+		"5:MATCH_WINNER": "VB_MATCH_WINNER",
+		"5:WINNER":       "VB_MATCH_WINNER",
+
+		// MMA (SportID 6)
+		"6:FIGHT_WINNER": "MM_FIGHT_WINNER",
+		"6:WINNER":       "MM_FIGHT_WINNER",
+
+		// Rugby (SportID 7)
+		"7:1X2":          "RB_1X2",
+		"7:MONEYLINE":    "RB_MONEYLINE",
+		"7:MATCH_WINNER": "RB_MONEYLINE",
+		"7:WINNER":       "RB_MONEYLINE",
+		"7:TOTAL_TRIES":  "RB_TOTAL_TRIES",
+
+		// Cricket (SportID 8)
+		"8:1X2":           "CK_1X2",
+		"8:DRAW_NO_BET":   "CK_DNB",
+		"8:DOUBLE_CHANCE": "CK_DOUBLE_CHANCE",
+		"8:MATCH_WINNER":  "CK_MATCH_WINNER",
+		"8:WINNER":        "CK_MATCH_WINNER",
+		"8:MOST_SIXES":    "CK_MOST_SIXES",
+	}
+
+	// legacyAliasPeriods preserves default period for period-bearing legacy aliases
+	// (e.g. HT_OVER_UNDER -> PeriodHalfTime) without duplicating canonical codes.
+	legacyAliasPeriods = map[string]string{
+		"1:HT_OVER_UNDER":       PeriodHalfTime,
+		"1:1ST_HALF_OVER_UNDER": PeriodHalfTime,
+		"1:FB_2H_TOTAL_GOALS":   PeriodSecondHalf,
+	}
+
+	// Authoritative canonical-only list of settleable markets supported post-aiscore decommissioning.
+	// Every key MUST be "<SportID>:<CanonicalMarketCode>" with zero aliases and zero provider raw IDs.
 	authoritativeAllowlist = map[string]AllowedMarketPolicy{
 		// 1. Football (SportID 1)
-		"1:1X2":                 {SportID: 1, SportName: "Football", MarketCode: "1X2", Period: PeriodFullTime, Rationale: "Full-time FT score confirmed by Sportradar wire"},
-		"1:FB_1X2":              {SportID: 1, SportName: "Football", MarketCode: "FB_1X2", Period: PeriodFullTime, Rationale: "Full-time FT score confirmed by Sportradar wire"},
-		"1:FB_1X2_2UP":          {SportID: 1, SportName: "Football", MarketCode: "FB_1X2_2UP", Period: PeriodFullTime, Rationale: "Early payout 2-goal lead or FT fallback supported with timeline verification"},
-		"1:2UP":                 {SportID: 1, SportName: "Football", MarketCode: "FB_1X2_2UP", Period: PeriodFullTime, Rationale: "Early payout 2-goal lead or FT fallback supported with timeline verification"},
-		"1:60100":               {SportID: 1, SportName: "Football", MarketCode: "FB_1X2_2UP", Period: PeriodFullTime, Rationale: "Early payout 2-goal lead or FT fallback supported with timeline verification"},
-		"1:FB_1X2_1UP":          {SportID: 1, SportName: "Football", MarketCode: "FB_1X2_1UP", Period: PeriodFullTime, Rationale: "Early payout 1-goal lead or FT fallback supported with timeline verification"},
-		"1:1UP":                 {SportID: 1, SportName: "Football", MarketCode: "FB_1X2_1UP", Period: PeriodFullTime, Rationale: "Early payout 1-goal lead or FT fallback supported with timeline verification"},
-		"1:60200":               {SportID: 1, SportName: "Football", MarketCode: "FB_1X2_1UP", Period: PeriodFullTime, Rationale: "Early payout 1-goal lead or FT fallback supported with timeline verification"},
-		"1:MATCH_RESULT":        {SportID: 1, SportName: "Football", MarketCode: "MATCH_RESULT", Period: PeriodFullTime, Rationale: "Full-time FT score confirmed by Sportradar wire"},
-		"1:MATCH_WINNER":        {SportID: 1, SportName: "Football", MarketCode: "MATCH_WINNER", Period: PeriodFullTime, Rationale: "Full-time FT score confirmed by Sportradar wire"},
-		"1:OVER_UNDER":          {SportID: 1, SportName: "Football", MarketCode: "OVER_UNDER", Period: PeriodFullTime, Rationale: "Full-time FT score confirmed by Sportradar wire"},
-		"1:FB_TOTAL_GOALS":      {SportID: 1, SportName: "Football", MarketCode: "FB_TOTAL_GOALS", Period: PeriodFullTime, Rationale: "Full-time FT score confirmed by Sportradar wire"},
-		"1:TOTAL_GOALS":         {SportID: 1, SportName: "Football", MarketCode: "TOTAL_GOALS", Period: PeriodFullTime, Rationale: "Full-time FT score confirmed by Sportradar wire"},
-		"1:FB_HOME_TOTALS":      {SportID: 1, SportName: "Football", MarketCode: "FB_HOME_TOTALS", Period: PeriodFullTime, Rationale: "Home team total goals confirmed by FT score"},
-		"1:FB_AWAY_TOTALS":      {SportID: 1, SportName: "Football", MarketCode: "FB_AWAY_TOTALS", Period: PeriodFullTime, Rationale: "Away team total goals confirmed by FT score"},
-		"1:HOME_TOTALS":         {SportID: 1, SportName: "Football", MarketCode: "FB_HOME_TOTALS", Period: PeriodFullTime, Rationale: "Home team total goals confirmed by FT score"},
-		"1:AWAY_TOTALS":         {SportID: 1, SportName: "Football", MarketCode: "FB_AWAY_TOTALS", Period: PeriodFullTime, Rationale: "Away team total goals confirmed by FT score"},
-		"1:BTTS":                {SportID: 1, SportName: "Football", MarketCode: "BTTS", Period: PeriodFullTime, Rationale: "Both teams score >= 1 derived from FT score"},
-		"1:FB_BTTS":             {SportID: 1, SportName: "Football", MarketCode: "FB_BTTS", Period: PeriodFullTime, Rationale: "Both teams score >= 1 derived from FT score"},
-		"1:GG_NG":               {SportID: 1, SportName: "Football", MarketCode: "GG_NG", Period: PeriodFullTime, Rationale: "Both teams score >= 1 derived from FT score"},
-		"1:BOTH_TEAMS_TO_SCORE": {SportID: 1, SportName: "Football", MarketCode: "FB_BTTS", Period: PeriodFullTime, Rationale: "Both teams score >= 1 derived from FT score"},
-		"1:DOUBLE_CHANCE":       {SportID: 1, SportName: "Football", MarketCode: "DOUBLE_CHANCE", Period: PeriodFullTime, Rationale: "Derived from FT 1X2 result"},
-		"1:FB_DOUBLE_CHANCE":    {SportID: 1, SportName: "Football", MarketCode: "FB_DOUBLE_CHANCE", Period: PeriodFullTime, Rationale: "Derived from FT 1X2 result"},
-		"1:DRAW_NO_BET":         {SportID: 1, SportName: "Football", MarketCode: "DRAW_NO_BET", Period: PeriodFullTime, Rationale: "Derived from FT 1X2 result with push on draw"},
-		"1:FB_DNB":              {SportID: 1, SportName: "Football", MarketCode: "FB_DNB", Period: PeriodFullTime, Rationale: "Derived from FT 1X2 result with push on draw"},
-		"1:FB_ASIAN_HANDICAP":   {SportID: 1, SportName: "Football", MarketCode: "FB_ASIAN_HANDICAP", Period: PeriodFullTime, Rationale: "Exact integer quarter-line arithmetic supported"},
-		"1:ASIAN_HANDICAP":      {SportID: 1, SportName: "Football", MarketCode: "ASIAN_HANDICAP", Period: PeriodFullTime, Rationale: "Exact integer quarter-line arithmetic supported"},
-		"1:CORNERS":             {SportID: 1, SportName: "Football", MarketCode: "CORNERS", Period: PeriodFullTime, Rationale: "Full-time total corners supported via SportyBet/Odibets provider statistics"},
-		"1:TOTAL_CORNERS":       {SportID: 1, SportName: "Football", MarketCode: "TOTAL_CORNERS", Period: PeriodFullTime, Rationale: "Full-time total corners supported via SportyBet/Odibets provider statistics"},
-		"1:CORNERS_OVER_UNDER":  {SportID: 1, SportName: "Football", MarketCode: "CORNERS_OVER_UNDER", Period: PeriodFullTime, Rationale: "Full-time total corners supported via SportyBet/Odibets provider statistics"},
-		"1:CORNERS_ODD_EVEN":    {SportID: 1, SportName: "Football", MarketCode: "CORNERS_ODD_EVEN", Period: PeriodFullTime, Rationale: "Corner parity supported via SportyBet/Odibets provider statistics"},
-		"1:CORNERS_1X2":         {SportID: 1, SportName: "Football", MarketCode: "CORNERS_1X2", Period: PeriodFullTime, Rationale: "Corner 1X2 supported via SportyBet/Odibets provider statistics"},
-		"1:CARDS":               {SportID: 1, SportName: "Football", MarketCode: "CARDS", Period: PeriodFullTime, Rationale: "Full-time total cards supported via SportyBet/Odibets provider statistics"},
-		"1:TOTAL_CARDS":         {SportID: 1, SportName: "Football", MarketCode: "TOTAL_CARDS", Period: PeriodFullTime, Rationale: "Full-time total cards supported via SportyBet/Odibets provider statistics"},
-		"1:CARDS_OVER_UNDER":    {SportID: 1, SportName: "Football", MarketCode: "CARDS_OVER_UNDER", Period: PeriodFullTime, Rationale: "Full-time total cards supported via SportyBet/Odibets provider statistics"},
-		"1:HT_1X2":              {SportID: 1, SportName: "Football", MarketCode: "HT_1X2", Period: PeriodHalfTime, Rationale: "Half-time period score confirmed by provider live score feeds"},
-		"1:1ST_HALF":            {SportID: 1, SportName: "Football", MarketCode: "1ST_HALF", Period: PeriodHalfTime, Rationale: "Half-time period score confirmed by provider live score feeds"},
-		"1:FIRST_HALF":          {SportID: 1, SportName: "Football", MarketCode: "FIRST_HALF", Period: PeriodHalfTime, Rationale: "Half-time period score confirmed by provider live score feeds"},
-		"1:HT_OVER_UNDER":       {SportID: 1, SportName: "Football", MarketCode: "HT_OVER_UNDER", Period: PeriodHalfTime, Rationale: "Half-time total goals confirmed by provider live score feeds"},
-		"1:1ST_HALF_OVER_UNDER": {SportID: 1, SportName: "Football", MarketCode: "1ST_HALF_OVER_UNDER", Period: PeriodHalfTime, Rationale: "Half-time total goals confirmed by provider live score feeds"},
-		"1:1ST_HALF_1X2":        {SportID: 1, SportName: "Football", MarketCode: "HT_1X2", Period: PeriodHalfTime, Rationale: "Half-time 1X2 confirmed by provider live score feeds"},
-		"1:FIRST_HALF_1X2":      {SportID: 1, SportName: "Football", MarketCode: "HT_1X2", Period: PeriodHalfTime, Rationale: "Half-time 1X2 confirmed by provider live score feeds"},
-		"1:1ST_HALF_BTTS":       {SportID: 1, SportName: "Football", MarketCode: "HT_BTTS", Period: PeriodHalfTime, Rationale: "Half-time BTTS confirmed by provider live score feeds"},
-		"1:HT_BTTS":             {SportID: 1, SportName: "Football", MarketCode: "HT_BTTS", Period: PeriodHalfTime, Rationale: "Half-time BTTS confirmed by provider live score feeds"},
-		"1:ODD_EVEN":            {SportID: 1, SportName: "Football", MarketCode: "ODD_EVEN", Period: PeriodFullTime, Rationale: "Match goal parity supported by FT score"},
-		"1:TOTAL_ODD_EVEN":      {SportID: 1, SportName: "Football", MarketCode: "TOTAL_ODD_EVEN", Period: PeriodFullTime, Rationale: "Match goal parity supported by FT score"},
+		"1:FB_1X2":               {SportID: 1, SportName: "Football", MarketCode: "FB_1X2", Period: PeriodFullTime, Rationale: "Full-time FT score confirmed by Sportradar wire"},
+		"1:FB_1X2_1UP":           {SportID: 1, SportName: "Football", MarketCode: "FB_1X2_1UP", Period: PeriodFullTime, Rationale: "Early payout 1-goal lead or FT fallback supported with timeline verification"},
+		"1:FB_1X2_2UP":           {SportID: 1, SportName: "Football", MarketCode: "FB_1X2_2UP", Period: PeriodFullTime, Rationale: "Early payout 2-goal lead or FT fallback supported with timeline verification"},
+		"1:FB_TOTAL_GOALS":       {SportID: 1, SportName: "Football", MarketCode: "FB_TOTAL_GOALS", Period: PeriodFullTime, Rationale: "Full-time FT score confirmed by Sportradar wire"},
+		"1:FB_HOME_TOTALS":       {SportID: 1, SportName: "Football", MarketCode: "FB_HOME_TOTALS", Period: PeriodFullTime, Rationale: "Home team total goals confirmed by FT score"},
+		"1:FB_AWAY_TOTALS":       {SportID: 1, SportName: "Football", MarketCode: "FB_AWAY_TOTALS", Period: PeriodFullTime, Rationale: "Away team total goals confirmed by FT score"},
+		"1:FB_BTTS":              {SportID: 1, SportName: "Football", MarketCode: "FB_BTTS", Period: PeriodFullTime, Rationale: "Both teams score >= 1 derived from FT score"},
+		"1:FB_DOUBLE_CHANCE":     {SportID: 1, SportName: "Football", MarketCode: "FB_DOUBLE_CHANCE", Period: PeriodFullTime, Rationale: "Derived from FT 1X2 result"},
+		"1:FB_DNB":               {SportID: 1, SportName: "Football", MarketCode: "FB_DNB", Period: PeriodFullTime, Rationale: "Derived from FT 1X2 result with push on draw"},
+		"1:FB_ASIAN_HANDICAP":    {SportID: 1, SportName: "Football", MarketCode: "FB_ASIAN_HANDICAP", Period: PeriodFullTime, Rationale: "Exact integer quarter-line arithmetic supported"},
+		"1:FB_EUROPEAN_HANDICAP": {SportID: 1, SportName: "Football", MarketCode: "FB_EUROPEAN_HANDICAP", Period: PeriodFullTime, Rationale: "3-way integer handicap confirmed by FT score"},
+		"1:FB_CORRECT_SCORE":     {SportID: 1, SportName: "Football", MarketCode: "FB_CORRECT_SCORE", Period: PeriodFullTime, Rationale: "Exact FT score match"},
+		"1:FB_CLEAN_SHEET":       {SportID: 1, SportName: "Football", MarketCode: "FB_CLEAN_SHEET", Period: PeriodFullTime, Rationale: "Zero opponent goals confirmed by FT score"},
+		"1:FB_WIN_TO_NIL":        {SportID: 1, SportName: "Football", MarketCode: "FB_WIN_TO_NIL", Period: PeriodFullTime, Rationale: "Win and clean sheet confirmed by FT score"},
+		"1:FB_ODD_EVEN":          {SportID: 1, SportName: "Football", MarketCode: "FB_ODD_EVEN", Period: PeriodFullTime, Rationale: "Match goal parity supported by FT score"},
+		"1:FB_HT_1X2":            {SportID: 1, SportName: "Football", MarketCode: "FB_HT_1X2", Period: PeriodHalfTime, Rationale: "Half-time period score confirmed by provider live score feeds"},
 
 		// 2. Basketball (SportID 2) - Includes Overtime
-		"2:BB_MONEYLINE":    {SportID: 2, SportName: "Basketball", MarketCode: "BB_MONEYLINE", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game winner including OT supported by feed"},
-		"2:MONEYLINE":       {SportID: 2, SportName: "Basketball", MarketCode: "MONEYLINE", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game winner including OT supported by feed"},
-		"2:WINNER":          {SportID: 2, SportName: "Basketball", MarketCode: "WINNER", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game winner including OT supported by feed"},
-		"2:MATCH_WINNER":    {SportID: 2, SportName: "Basketball", MarketCode: "MATCH_WINNER", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game winner including OT supported by feed"},
-		"2:BB_TOTAL_POINTS": {SportID: 2, SportName: "Basketball", MarketCode: "BB_TOTAL_POINTS", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game totals including OT supported by feed"},
-		"2:OVER_UNDER":      {SportID: 2, SportName: "Basketball", MarketCode: "OVER_UNDER", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game totals including OT supported by feed"},
-		"2:TOTAL_POINTS":    {SportID: 2, SportName: "Basketball", MarketCode: "TOTAL_POINTS", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game totals including OT supported by feed"},
-		"2:BB_SPREAD":       {SportID: 2, SportName: "Basketball", MarketCode: "BB_SPREAD", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game spread including OT supported by feed"},
+		"2:BB_MONEYLINE":      {SportID: 2, SportName: "Basketball", MarketCode: "BB_MONEYLINE", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game winner including OT supported by feed"},
+		"2:BB_TOTAL_POINTS":   {SportID: 2, SportName: "Basketball", MarketCode: "BB_TOTAL_POINTS", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game totals including OT supported by feed"},
+		"2:BB_SPREAD":         {SportID: 2, SportName: "Basketball", MarketCode: "BB_SPREAD", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game spread including OT supported by feed"},
 		"2:BB_QUARTER_SPREAD": {SportID: 2, SportName: "Basketball", MarketCode: "BB_QUARTER_SPREAD", Period: PeriodFullTime, Rationale: "Quarter spread from PeriodScores"},
-		"2:SPREAD":          {SportID: 2, SportName: "Basketball", MarketCode: "SPREAD", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game spread including OT supported by feed"},
-		"2:HANDICAP":        {SportID: 2, SportName: "Basketball", MarketCode: "HANDICAP", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game spread including OT supported by feed"},
 
-		// 4. Ice Hockey (SportID 4) - Moneyline Includes OT; Regulation 1X2 explicitly excluded!
-		"4:IH_MONEYLINE": {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_MONEYLINE", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game moneyline including OT/SO supported"},
-		"4:MONEYLINE":    {SportID: 4, SportName: "Ice Hockey", MarketCode: "MONEYLINE", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game moneyline including OT/SO supported"},
-		"4:WINNER":       {SportID: 4, SportName: "Ice Hockey", MarketCode: "WINNER", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game moneyline including OT/SO supported"},
-		"4:MATCH_WINNER": {SportID: 4, SportName: "Ice Hockey", MarketCode: "MATCH_WINNER", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game moneyline including OT/SO supported"},
+		// 4. Ice Hockey (SportID 4) - Moneyline Includes OT
+		"4:IH_MONEYLINE":              {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_MONEYLINE", RequiresOT: true, Period: PeriodFullTime, Rationale: "Full game moneyline including OT/SO supported"},
 		"4:IH_HIGHEST_SCORING_PERIOD": {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_HIGHEST_SCORING_PERIOD", Period: PeriodFullTime, Rationale: "Highest scoring period from P1/P2/P3 scores"},
 
 		// 3. Tennis (SportID 3) - Match Winner (Sets)
 		"3:TN_MATCH_WINNER": {SportID: 3, SportName: "Tennis", MarketCode: "TN_MATCH_WINNER", Period: PeriodFullTime, Rationale: "Match set score supported via SetScore wire"},
-		"3:MATCH_WINNER":    {SportID: 3, SportName: "Tennis", MarketCode: "MATCH_WINNER", Period: PeriodFullTime, Rationale: "Match set score supported via SetScore wire"},
-		"3:WINNER":          {SportID: 3, SportName: "Tennis", MarketCode: "WINNER", Period: PeriodFullTime, Rationale: "Match set score supported via SetScore wire"},
 
 		// 5. Volleyball (SportID 5) - Match Winner
 		"5:VB_MATCH_WINNER": {SportID: 5, SportName: "Volleyball", MarketCode: "VB_MATCH_WINNER", Period: PeriodFullTime, Rationale: "Match set score supported via SetScore wire"},
-		"5:MATCH_WINNER":    {SportID: 5, SportName: "Volleyball", MarketCode: "MATCH_WINNER", Period: PeriodFullTime, Rationale: "Match set score supported via SetScore wire"},
-		"5:WINNER":          {SportID: 5, SportName: "Volleyball", MarketCode: "WINNER", Period: PeriodFullTime, Rationale: "Match set score supported via SetScore wire"},
 
 		// 7. Rugby (SportID 7) - Match 1X2 / Moneyline
 		"7:RB_1X2":       {SportID: 7, SportName: "Rugby", MarketCode: "RB_1X2", Period: PeriodFullTime, Rationale: "Full-time match score supported by feed"},
 		"7:RB_MONEYLINE": {SportID: 7, SportName: "Rugby", MarketCode: "RB_MONEYLINE", Period: PeriodFullTime, Rationale: "Full-time match score supported by feed"},
-		"7:1X2":          {SportID: 7, SportName: "Rugby", MarketCode: "1X2", Period: PeriodFullTime, Rationale: "Full-time match score supported by feed"},
-		"7:MONEYLINE":    {SportID: 7, SportName: "Rugby", MarketCode: "MONEYLINE", Period: PeriodFullTime, Rationale: "Full-time match score supported by feed"},
-		"7:MATCH_WINNER": {SportID: 7, SportName: "Rugby", MarketCode: "MATCH_WINNER", Period: PeriodFullTime, Rationale: "Full-time match score supported by feed"},
-		"7:WINNER":       {SportID: 7, SportName: "Rugby", MarketCode: "WINNER", Period: PeriodFullTime, Rationale: "Full-time match score supported by feed"},
 
 		// 8. Cricket (SportID 8) - Match Winner
 		"8:CK_1X2":           {SportID: 8, SportName: "Cricket", MarketCode: "CK_1X2", Period: PeriodFullTime, Rationale: "Full-time match 1X2 result including draw"},
-		"8:1X2":              {SportID: 8, SportName: "Cricket", MarketCode: "CK_1X2", Period: PeriodFullTime, Rationale: "Full-time match 1X2 result including draw"},
 		"8:CK_DNB":           {SportID: 8, SportName: "Cricket", MarketCode: "CK_DNB", Period: PeriodFullTime, Rationale: "Draw no bet with push on draw"},
-		"8:DRAW_NO_BET":      {SportID: 8, SportName: "Cricket", MarketCode: "CK_DNB", Period: PeriodFullTime, Rationale: "Draw no bet with push on draw"},
 		"8:CK_DOUBLE_CHANCE": {SportID: 8, SportName: "Cricket", MarketCode: "CK_DOUBLE_CHANCE", Period: PeriodFullTime, Rationale: "Double chance from FT result"},
-		"8:DOUBLE_CHANCE":    {SportID: 8, SportName: "Cricket", MarketCode: "CK_DOUBLE_CHANCE", Period: PeriodFullTime, Rationale: "Double chance from FT result"},
-		"8:CK_MATCH_WINNER": {SportID: 8, SportName: "Cricket", MarketCode: "CK_MATCH_WINNER", Period: PeriodFullTime, Rationale: "Match winner supported by feed"},
-		"8:MATCH_WINNER":    {SportID: 8, SportName: "Cricket", MarketCode: "MATCH_WINNER", Period: PeriodFullTime, Rationale: "Match winner supported by feed"},
-		"8:WINNER":          {SportID: 8, SportName: "Cricket", MarketCode: "WINNER", Period: PeriodFullTime, Rationale: "Match winner supported by feed"},
+		"8:CK_MATCH_WINNER":  {SportID: 8, SportName: "Cricket", MarketCode: "CK_MATCH_WINNER", Period: PeriodFullTime, Rationale: "Match winner supported by feed"},
 
 		// 6. MMA (SportID 6) - Fight Winner
 		"6:MM_FIGHT_WINNER": {SportID: 6, SportName: "MMA", MarketCode: "MM_FIGHT_WINNER", Period: PeriodFullTime, Rationale: "Fight winner supported by feed"},
-		"6:FIGHT_WINNER":    {SportID: 6, SportName: "MMA", MarketCode: "FIGHT_WINNER", Period: PeriodFullTime, Rationale: "Fight winner supported by feed"},
-		"6:WINNER":          {SportID: 6, SportName: "MMA", MarketCode: "WINNER", Period: PeriodFullTime, Rationale: "Fight winner supported by feed"},
-		// 1. Football additional verified full-time markets
-		"1:EUROPEAN_HANDICAP":    {SportID: 1, SportName: "Football", MarketCode: "EUROPEAN_HANDICAP", Period: PeriodFullTime, Rationale: "3-way integer handicap confirmed by FT score"},
-		"1:FB_EUROPEAN_HANDICAP": {SportID: 1, SportName: "Football", MarketCode: "FB_EUROPEAN_HANDICAP", Period: PeriodFullTime, Rationale: "3-way integer handicap confirmed by FT score"},
-		"1:CORRECT_SCORE":        {SportID: 1, SportName: "Football", MarketCode: "CORRECT_SCORE", Period: PeriodFullTime, Rationale: "Exact FT score match"},
-		"1:FB_CORRECT_SCORE":     {SportID: 1, SportName: "Football", MarketCode: "FB_CORRECT_SCORE", Period: PeriodFullTime, Rationale: "Exact FT score match"},
-		"1:CLEAN_SHEET":          {SportID: 1, SportName: "Football", MarketCode: "CLEAN_SHEET", Period: PeriodFullTime, Rationale: "Zero opponent goals confirmed by FT score"},
-		"1:FB_CLEAN_SHEET":       {SportID: 1, SportName: "Football", MarketCode: "FB_CLEAN_SHEET", Period: PeriodFullTime, Rationale: "Zero opponent goals confirmed by FT score"},
-		"1:WIN_TO_NIL":           {SportID: 1, SportName: "Football", MarketCode: "WIN_TO_NIL", Period: PeriodFullTime, Rationale: "Win and clean sheet confirmed by FT score"},
-		"1:FB_WIN_TO_NIL":        {SportID: 1, SportName: "Football", MarketCode: "FB_WIN_TO_NIL", Period: PeriodFullTime, Rationale: "Win and clean sheet confirmed by FT score"},
 
 		// Phase 1 Additional verified Football markets
 		"1:FB_HT_BTTS":            {SportID: 1, SportName: "Football", MarketCode: "FB_HT_BTTS", Period: PeriodHalfTime, Rationale: "1st Half BTTS confirmed by 1H score"},
@@ -177,7 +210,6 @@ var (
 		"1:FB_PENALTY_WINNER":        {SportID: 1, SportName: "Football", MarketCode: "FB_PENALTY_WINNER", Period: PeriodPenalties, Rationale: "Penalty shootout winner from DomainPenalties isolation"},
 		"1:FB_PENALTY_TOTAL":         {SportID: 1, SportName: "Football", MarketCode: "FB_PENALTY_TOTAL", Period: PeriodPenalties, Rationale: "Penalty shootout O/U from DomainPenalties isolation"},
 		"1:FB_2H_BTTS":              {SportID: 1, SportName: "Football", MarketCode: "FB_2H_BTTS", Period: PeriodSecondHalf, Rationale: "2H BTTS from 2H delta score"},
-		"1:FB_2H_TOTAL_GOALS":       {SportID: 1, SportName: "Football", MarketCode: "FB_TOTAL_GOALS", Period: PeriodSecondHalf, Rationale: "2H total goals from 2H delta score"},
 		"1:FB_HT_CORNERS_TOTAL":     {SportID: 1, SportName: "Football", MarketCode: "FB_HT_CORNERS_TOTAL", Period: PeriodHalfTime, Rationale: "HT corners total from DomainCorners"},
 		"1:FB_ANYTIME_SCORER":       {SportID: 1, SportName: "Football", MarketCode: "FB_ANYTIME_SCORER", Period: PeriodFullTime, Rationale: "Player anytime scorer from DomainPlayerStats"},
 		"1:FB_FIRST_SCORER":         {SportID: 1, SportName: "Football", MarketCode: "FB_FIRST_SCORER", Period: PeriodFullTime, Rationale: "First goalscorer from DomainPlayerStats"},
@@ -205,10 +237,9 @@ var (
 		"3:TN_SET_CORRECT_SCORE": {SportID: 3, SportName: "Tennis", MarketCode: "TN_SET_CORRECT_SCORE", Period: PeriodSet1, Rationale: "Set N correct game score from DomainGames"},
 
 		// Ice Hockey period markets (now certified)
-		"4:IH_PERIOD_1X2":    {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_PERIOD_1X2", Period: PeriodPeriod1, Rationale: "Period N winner from PeriodScores[PERIOD1]"},
-		"4:IH_PERIOD_TOTALS": {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_PERIOD_TOTALS", Period: PeriodPeriod1, Rationale: "Period N totals from PeriodScores[PERIOD1]"},
+		"4:IH_PERIOD_1X2":     {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_PERIOD_1X2", Period: PeriodPeriod1, Rationale: "Period N winner from PeriodScores[PERIOD1]"},
+		"4:IH_PERIOD_TOTALS":  {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_PERIOD_TOTALS", Period: PeriodPeriod1, Rationale: "Period N totals from PeriodScores[PERIOD1]"},
 		"4:IH_REGULATION_1X2": {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_REGULATION_1X2", Period: PeriodFullTime, Rationale: "Regulation 1X2 from isolated 60-min score"},
-		"4:1X2":               {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_REGULATION_1X2", Period: PeriodFullTime, Rationale: "Regulation 1X2 from isolated 60-min score"},
 		"4:IH_TEAM_TOTALS":    {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_TEAM_TOTALS", Period: PeriodFullTime, Rationale: "Team total goals from FT score"},
 		"4:IH_ODD_EVEN":       {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_ODD_EVEN", Period: PeriodFullTime, Rationale: "Total goals parity from FT score"},
 		"4:IH_FIRST_GOAL":     {SportID: 4, SportName: "Ice Hockey", MarketCode: "IH_FIRST_GOAL", Period: PeriodFullTime, Rationale: "First team to score from live score state"},
@@ -228,20 +259,18 @@ var (
 		"6:MM_FIGHT_ENDS_ROUND":  {SportID: 6, SportName: "MMA", MarketCode: "MM_FIGHT_ENDS_ROUND", Period: PeriodFullTime, Rationale: "Fight ends in round N from DomainRounds"},
 
 		// Rugby HT (now certified)
-		"7:RB_HT_1X2":        {SportID: 7, SportName: "Rugby", MarketCode: "RB_HT_1X2", Period: PeriodHalfTime, Rationale: "Half-time 1X2 from 1H PeriodScores certified"},
-		"7:RB_HT_TOTAL":      {SportID: 7, SportName: "Rugby", MarketCode: "RB_HT_TOTAL_POINTS", Period: PeriodHalfTime, Rationale: "HT total points from DomainPeriodScore"},
-		"7:RB_TOTAL_TRIES":   {SportID: 7, SportName: "Rugby", MarketCode: "RB_TOTAL_TRIES", Period: PeriodFullTime, Rationale: "Total tries from DomainTeamStats"},
-		"7:TOTAL_TRIES":      {SportID: 7, SportName: "Rugby", MarketCode: "RB_TOTAL_TRIES", Period: PeriodFullTime, Rationale: "Total tries from DomainTeamStats"},
-		"7:RB_ODD_EVEN":      {SportID: 7, SportName: "Rugby", MarketCode: "RB_ODD_EVEN", Period: PeriodFullTime, Rationale: "Total points odd/even from FT score"},
-		"7:RB_TEAM_TOTALS":   {SportID: 7, SportName: "Rugby", MarketCode: "RB_TEAM_TOTALS", Period: PeriodFullTime, Rationale: "Team total points from FT score"},
-		"7:RB_DNB":           {SportID: 7, SportName: "Rugby", MarketCode: "RB_DNB", Period: PeriodFullTime, Rationale: "DNB from FT score with draw push"},
-		"7:RB_DOUBLE_CHANCE": {SportID: 7, SportName: "Rugby", MarketCode: "RB_DOUBLE_CHANCE", Period: PeriodFullTime, Rationale: "Double chance from FT score"},
-		"7:RB_WINNING_MARGIN": {SportID: 7, SportName: "Rugby", MarketCode: "RB_WINNING_MARGIN", Period: PeriodFullTime, Rationale: "Winning margin bands from FT score"},
+		"7:RB_HT_1X2":          {SportID: 7, SportName: "Rugby", MarketCode: "RB_HT_1X2", Period: PeriodHalfTime, Rationale: "Half-time 1X2 from 1H PeriodScores certified"},
+		"7:RB_HT_TOTAL_POINTS": {SportID: 7, SportName: "Rugby", MarketCode: "RB_HT_TOTAL_POINTS", Period: PeriodHalfTime, Rationale: "HT total points from DomainPeriodScore"},
+		"7:RB_TOTAL_TRIES":     {SportID: 7, SportName: "Rugby", MarketCode: "RB_TOTAL_TRIES", Period: PeriodFullTime, Rationale: "Total tries from DomainTeamStats"},
+		"7:RB_ODD_EVEN":        {SportID: 7, SportName: "Rugby", MarketCode: "RB_ODD_EVEN", Period: PeriodFullTime, Rationale: "Total points odd/even from FT score"},
+		"7:RB_TEAM_TOTALS":     {SportID: 7, SportName: "Rugby", MarketCode: "RB_TEAM_TOTALS", Period: PeriodFullTime, Rationale: "Team total points from FT score"},
+		"7:RB_DNB":             {SportID: 7, SportName: "Rugby", MarketCode: "RB_DNB", Period: PeriodFullTime, Rationale: "DNB from FT score with draw push"},
+		"7:RB_DOUBLE_CHANCE":   {SportID: 7, SportName: "Rugby", MarketCode: "RB_DOUBLE_CHANCE", Period: PeriodFullTime, Rationale: "Double chance from FT score"},
+		"7:RB_WINNING_MARGIN":  {SportID: 7, SportName: "Rugby", MarketCode: "RB_WINNING_MARGIN", Period: PeriodFullTime, Rationale: "Winning margin bands from FT score"},
 
 		// Cricket (team stats now certified)
-		"8:CK_MOST_SIXES":  {SportID: 8, SportName: "Cricket", MarketCode: "CK_MOST_SIXES", Period: PeriodFullTime, Rationale: "Most sixes from DomainTeamStats certified"},
-		"8:MOST_SIXES":     {SportID: 8, SportName: "Cricket", MarketCode: "CK_MOST_SIXES", Period: PeriodFullTime, Rationale: "Most sixes from DomainTeamStats certified"},
-		"8:CK_MOST_FOURS":  {SportID: 8, SportName: "Cricket", MarketCode: "CK_MOST_FOURS", Period: PeriodFullTime, Rationale: "Most fours from DomainTeamStats certified"},
+		"8:CK_MOST_SIXES":   {SportID: 8, SportName: "Cricket", MarketCode: "CK_MOST_SIXES", Period: PeriodFullTime, Rationale: "Most sixes from DomainTeamStats certified"},
+		"8:CK_MOST_FOURS":   {SportID: 8, SportName: "Cricket", MarketCode: "CK_MOST_FOURS", Period: PeriodFullTime, Rationale: "Most fours from DomainTeamStats certified"},
 		"8:CK_TEAM_RUNS":   {SportID: 8, SportName: "Cricket", MarketCode: "CK_TEAM_RUNS", Period: PeriodFullTime, Rationale: "Team runs O/U from DomainScore certified"},
 		"8:CK_INNINGS_RUNS": {SportID: 8, SportName: "Cricket", MarketCode: "CK_INNINGS_RUNS", Period: PeriodInnings1, Rationale: "Innings runs O/U from DomainInnings"},
 		"8:CK_TOTAL_SIXES": {SportID: 8, SportName: "Cricket", MarketCode: "CK_TOTAL_SIXES", Period: PeriodFullTime, Rationale: "Total match sixes O/U from DomainTeamStats"},
@@ -347,13 +376,24 @@ func evaluateMarketPlacement(sportID int, rawMarketCode, marketName, period stri
 
 	extractedLine := ExtractDeterministicLine("", "", rawMarketCode+" "+marketName)
 
-	// 2. Authoritative Allowlist Check
+	// 2. Authoritative Canonical Allowlist Check (resolve deprecated aliases first)
+	rawKey := fmt.Sprintf("%d:%s", sportID, normCode)
+	lookupCode := normCode
+	p := normPeriod
+	if canonicalAlias, isAlias := legacyMarketAliases[rawKey]; isAlias {
+		lookupCode = canonicalAlias
+		if p == "" {
+			if aliasPeriod, hasP := legacyAliasPeriods[rawKey]; hasP {
+				p = aliasPeriod
+			}
+		}
+	}
+
 	allowlistMu.RLock()
-	policy, inAllowlist := authoritativeAllowlist[fmt.Sprintf("%d:%s", sportID, normCode)]
+	policy, inAllowlist := authoritativeAllowlist[fmt.Sprintf("%d:%s", sportID, lookupCode)]
 	allowlistMu.RUnlock()
 
 	var targetCode string
-	p := normPeriod
 
 	if inAllowlist {
 		targetCode = policy.MarketCode

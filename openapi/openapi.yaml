@@ -93,10 +93,10 @@ paths:
       parameters:
         - name: Idempotency-Key
           in: header
-          required: true
+          required: false
+          description: Optional if X-Idempotency-Key header or idempotency_key/external_bet_id in body is supplied.
           schema:
             type: string
-            format: uuid
       requestBody:
         required: true
         content:
@@ -105,6 +105,8 @@ paths:
               type: object
               required: [external_bet_id, stake, selections]
               properties:
+                idempotency_key:
+                  type: string
                 external_bet_id:
                   type: string
                 stake:
@@ -117,21 +119,69 @@ paths:
                     properties:
                       fixture_id:
                         type: integer
+                      canonical_fixture_id:
+                        type: string
                       provider_market_id:
                         type: integer
                       provider_selection_id:
                         type: integer
+                      market_type:
+                        type: string
+                      canonical_market_code:
+                        type: string
+                        example: FB_1X2
+                      period:
+                        type: string
+                        example: FT
+                      specifier:
+                        type: string
+                        example: total=2.5
+                      line_value:
+                        type: number
+                        example: 2.5
                       selection_name:
+                        type: string
+                      selection_code:
                         type: string
                       odds:
                         type: number
+                      odds_version:
+                        type: integer
+                      market_version:
+                        type: integer
+                      selection_version:
+                        type: integer
+                      contract_version:
+                        type: integer
       responses:
         '200':
-          description: Bet accepted with immutable snapshot hash
+          description: Bet accepted (or idempotent replay)
+        '400':
+          description: Invalid payload, missing selections, or ambiguous market identity
         '403':
-          description: Forbidden on FEED_ONLY plan
+          description: Forbidden on FEED_ONLY plan or exposure limit exceeded
+        '404':
+          description: Fixture unavailable or not found
         '409':
-          description: Odds changed beyond slippage tolerance
+          description: Odds changed beyond tolerance or market suspended
+        '503':
+          description: Live data stale or service unavailable
+  /client/bets/{ticketId}:
+    get:
+      summary: Query Settlement Ticket Status Alias (Option 2 Only)
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ticket settlement decision and graded legs
+        '404':
+          description: Ticket not found
   /client/settlements/{ticketId}:
     get:
       summary: Query Settlement Ticket Status (Option 2 Only)

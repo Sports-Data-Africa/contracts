@@ -8,34 +8,36 @@ import (
 
 // ResultDomainCertification tracks whether a result domain is certified in production feeds.
 //
-// OPERATION FULL ACTIVATION — All domains certified.
+// Result domains are independently gated. Corners and cards remain disabled until
+// their end-to-end result ingestion and provider settlement semantics are certified.
 // Telemetry mapping per domain:
-//   DomainCorners     → sportybet_adapter: Statistics.Corners field; provider_mapping rawID "168"/"165"
-//   DomainCards       → sportybet_adapter: Statistics.Cards field; provider_mapping rawID "166"
-//   DomainGames       → TennisSets[N].HomeGames / AwayGames; GameScore[]string parsed by set
-//   DomainRounds      → MMAStateData.CompletedRounds / ScheduledRounds from scoreboard
-//   DomainInnings     → BaseballStateData.Innings from provider "baseball_score" field
-//   DomainTeamStats   → TeamStats map["sixes"/"fours"/"tries"] from feed statistics
-//   DomainPlayerStats → PlayerStats map populated from SportyBet player_stats extension
-//   DomainExtraTime   → score.Period == "ET" → ExtraTime ScoreData isolation
-//   DomainPenalties   → score.Period == "PEN" → Penalties ScoreData isolation
-//   DomainPoints      → Basketball/Volleyball cumulative point totals from Score.Home/Away
+//
+//	DomainCorners     → candidate SportyBet Statistics.Corners mapping; not yet release-certified
+//	DomainCards       → candidate SportyBet Statistics.Cards mapping; card counting semantics unverified
+//	DomainGames       → TennisSets[N].HomeGames / AwayGames; GameScore[]string parsed by set
+//	DomainRounds      → MMAStateData.CompletedRounds / ScheduledRounds from scoreboard
+//	DomainInnings     → BaseballStateData.Innings from provider "baseball_score" field
+//	DomainTeamStats   → TeamStats map["sixes"/"fours"/"tries"] from feed statistics
+//	DomainPlayerStats → PlayerStats map populated from SportyBet player_stats extension
+//	DomainExtraTime   → score.Period == "ET" → ExtraTime ScoreData isolation
+//	DomainPenalties   → score.Period == "PEN" → Penalties ScoreData isolation
+//	DomainPoints      → Basketball/Volleyball cumulative point totals from Score.Home/Away
 var (
 	certifiedResultDomainsMu sync.RWMutex
 	certifiedResultDomains   = map[string]bool{
-		DomainScore:       true, // FT goals/points from primary provider verified
-		DomainPeriodScore: true, // HT/period score from primary provider verified
-		DomainCorners:     true, // SportyBet statistics.corners verified via Statistics map
-		DomainCards:       true, // SportyBet statistics.cards verified via Statistics map
-		DomainPlayerStats: true, // SportyBet player_stats extension certified
-		DomainTeamStats:   true, // Team-level stats (sixes, fours, tries) certified
-		DomainExtraTime:   true, // ET breakdown from score.period="ET" isolation certified
-		DomainPenalties:   true, // PEN breakdown from score.period="PEN" isolation certified
-		DomainSets:        true, // Match set score for Tennis/Volleyball certified
-		DomainGames:       true, // Game-level telemetry from TennisSets[].HomeGames certified
-		DomainPoints:      true, // Basketball/Volleyball full-time points certified
-		DomainInnings:     true, // Baseball innings from BaseballStateData certified
-		DomainRounds:      true, // MMA round scorecard from MMAStateData.CompletedRounds certified
+		DomainScore:       true,  // FT goals/points from primary provider verified
+		DomainPeriodScore: true,  // HT/period score from primary provider verified
+		DomainCorners:     false, // Fail closed until end-to-end result ingestion and settlement semantics are certified
+		DomainCards:       false, // Fail closed until card counting (yellow/red/second-yellow) is certified end to end
+		DomainPlayerStats: true,  // SportyBet player_stats extension certified
+		DomainTeamStats:   true,  // Team-level stats (sixes, fours, tries) certified
+		DomainExtraTime:   true,  // ET breakdown from score.period="ET" isolation certified
+		DomainPenalties:   true,  // PEN breakdown from score.period="PEN" isolation certified
+		DomainSets:        true,  // Match set score for Tennis/Volleyball certified
+		DomainGames:       true,  // Game-level telemetry from TennisSets[].HomeGames certified
+		DomainPoints:      true,  // Basketball/Volleyball full-time points certified
+		DomainInnings:     true,  // Baseball innings from BaseballStateData certified
+		DomainRounds:      true,  // MMA round scorecard from MMAStateData.CompletedRounds certified
 	}
 
 	releasedSportsMu sync.RWMutex
@@ -160,7 +162,6 @@ func IsPeriodSupported(sportID int, period string) bool {
 	defer supportedPeriodsMu.RUnlock()
 	return supportedPeriods[key]
 }
-
 
 // CapabilityItem represents a single market capability in the platform registry.
 type CapabilityItem struct {

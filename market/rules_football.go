@@ -944,10 +944,10 @@ func (r *FootballCornersTotalRule) Evaluate(state CanonicalEventState, bet BetSe
 	}
 
 	total := corners.Total()
-	line := 9.5
-	if bet.Line != nil {
-		line = *bet.Line
+	if bet.Line == nil {
+		return SettlementResult{Status: BetStatusManualReview, Settled: false, Reason: "Corners total line missing", RequiredDomain: DomainCorners}
 	}
+	line := *bet.Line
 	sel := strings.ToUpper(strings.TrimSpace(bet.SelectionCode))
 
 	if sel == "OVER" && float64(total) > line {
@@ -958,6 +958,9 @@ func (r *FootballCornersTotalRule) Evaluate(state CanonicalEventState, bet BetSe
 	}
 
 	if state.IsFinished {
+		if float64(total) == line {
+			return SettlementResult{Status: BetStatusPush, PayoutFactor: 1.0, Settled: true, Timing: TimingEventEnd, Reason: fmt.Sprintf("Corners total (%d) equals line (%.1f)", total, line), RequiredDomain: DomainCorners, EvaluatedAt: time.Now()}
+		}
 		switch sel {
 		case "OVER":
 			if float64(total) > line {
@@ -997,10 +1000,10 @@ func (r *FootballCardsTotalRule) Evaluate(state CanonicalEventState, bet BetSele
 
 	// Booking yellow cards total
 	total := cards.HomeYellow + cards.AwayYellow + (cards.HomeRed+cards.AwayRed)*2
-	line := 3.5
-	if bet.Line != nil {
-		line = *bet.Line
+	if bet.Line == nil {
+		return SettlementResult{Status: BetStatusManualReview, Settled: false, Reason: "Cards total line missing", RequiredDomain: DomainCards}
 	}
+	line := *bet.Line
 	sel := strings.ToUpper(strings.TrimSpace(bet.SelectionCode))
 
 	if sel == "OVER" && float64(total) > line {
@@ -1011,6 +1014,9 @@ func (r *FootballCardsTotalRule) Evaluate(state CanonicalEventState, bet BetSele
 	}
 
 	if state.IsFinished {
+		if float64(total) == line {
+			return SettlementResult{Status: BetStatusPush, PayoutFactor: 1.0, Settled: true, Timing: TimingEventEnd, Reason: fmt.Sprintf("Cards total points (%d) equals line (%.1f)", total, line), RequiredDomain: DomainCards, EvaluatedAt: time.Now()}
+		}
 		switch sel {
 		case "OVER":
 			if float64(total) > line {
@@ -2161,7 +2167,6 @@ func (r *FootballBTTSTotalsRule) Evaluate(state CanonicalEventState, bet BetSele
 	return SettlementResult{Status: BetStatusLost, PayoutFactor: 0.0, Settled: true, Timing: TimingEventEnd, RequiredDomain: DomainScore, EvaluatedAt: time.Now()}
 }
 
-
 // ----------------------------------------------------------------------------
 // Corners Odd/Even (EVENT_END - DomainCorners)
 // ----------------------------------------------------------------------------
@@ -2272,8 +2277,12 @@ func (r *Football2HBTTSRule) Evaluate(state CanonicalEventState, bet BetSelectio
 	}
 	h2 := state.Score.Home - ht.Home
 	a2 := state.Score.Away - ht.Away
-	if h2 < 0 { h2 = 0 }
-	if a2 < 0 { a2 = 0 }
+	if h2 < 0 {
+		h2 = 0
+	}
+	if a2 < 0 {
+		a2 = 0
+	}
 	sel := strings.ToUpper(strings.TrimSpace(bet.SelectionCode))
 
 	if sel == "YES" && h2 > 0 && a2 > 0 {

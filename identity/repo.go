@@ -13,10 +13,10 @@ import (
 )
 
 var (
-	ErrFixtureNotFound   = errors.New("FIXTURE_NOT_FOUND")
-	ErrAliasNotFound     = errors.New("ALIAS_NOT_FOUND")
-	ErrIdentityConflict  = errors.New("IDENTITY_CONFLICT_DETECTED")
-	ErrAmbiguousFixture  = errors.New("AMBIGUOUS_FIXTURE_MATCH")
+	ErrFixtureNotFound  = errors.New("FIXTURE_NOT_FOUND")
+	ErrAliasNotFound    = errors.New("ALIAS_NOT_FOUND")
+	ErrIdentityConflict = errors.New("IDENTITY_CONFLICT_DETECTED")
+	ErrAmbiguousFixture = errors.New("AMBIGUOUS_FIXTURE_MATCH")
 )
 
 type Repository interface {
@@ -511,14 +511,14 @@ func (r *SQLRepository) CreateJITCanonicalFixtureTx(
 	candidate.CleanAndClassifyCandidate()
 	hash := candidate.NaturalKey()
 
-	// 1. Check if provider alias already exists
+	//Check if provider alias already exists
 	alias, err := r.GetAlias(ctx, provider, providerFixtureID)
 	if err == nil && alias != nil {
 		f, fErr := r.GetCanonicalFixture(ctx, alias.CanonicalFixtureID)
 		return f, alias, fErr
 	}
 
-	// 2. Check if natural identity key already exists in DB
+	// Check if natural identity key already exists in DB
 	existing, err := r.GetCanonicalFixtureByNaturalHash(ctx, hash)
 	if err == nil && existing != nil {
 		newAlias, aErr := r.AttachAlias(ctx, existing.CanonicalFixtureID, provider, providerFixtureID, mappingType, source)
@@ -842,7 +842,7 @@ func (r *SQLRepository) ResolveCandidate(ctx context.Context, candidate canonica
 
 	candidate.CleanAndClassifyCandidate()
 
-	// 1. Check all candidate buckets (current, -30m, +30m)
+	// Check all candidate buckets (current, -30m, +30m)
 	for _, h := range candidate.NaturalKeyCandidates() {
 		existing, err := r.GetCanonicalFixtureByNaturalHash(ctx, h)
 		if err == nil && existing != nil {
@@ -861,7 +861,7 @@ func (r *SQLRepository) ResolveCandidate(ctx context.Context, candidate canonica
 		}
 	}
 
-	// 3. Check similarity across existing fixtures within +/- 2h window
+	// Check similarity across existing fixtures within +/- 2h window
 	if r.db != nil {
 		matched, ambiguous, err := r.findCandidateBySimilarity(ctx, candidate)
 		if err != nil {
@@ -875,7 +875,7 @@ func (r *SQLRepository) ResolveCandidate(ctx context.Context, candidate canonica
 		}
 	}
 
-	// 4. Legitimate, confident new match
+	// Legitimate, confident new match
 	return OutcomeConfidentNewMatch, nil, nil
 }
 

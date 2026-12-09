@@ -40,9 +40,9 @@ func TestIsMarketSettleableAndAllowlisted_Matrix(t *testing.T) {
 		{"Football 1st Half 1X2", 1, "FIRST_HALF_1X2", "1st Half 1X2", true},
 		{"Football 1st Half Over/Under", 1, "1st Half - Over/Under", "1st Half - Over/Under 0.5", true},
 
-		// Operation Full Activation — Certified and Released Markets
-		{"Football Corners Over/Under", 1, "FB_CORNERS_TOTAL", "Corners Over/Under 9.5", true},
-		{"Football Cards Over/Under", 1, "FB_CARDS_TOTAL", "Cards Over/Under 3.5", true},
+		// Corners & Cards remain fail-closed (DOMAIN_CORNERS/DOMAIN_CARDS uncertified and denied prematch+live)
+		{"Football Corners Over/Under", 1, "FB_CORNERS_TOTAL", "Corners Over/Under 9.5", false},
+		{"Football Cards Over/Under", 1, "FB_CARDS_TOTAL", "Cards Over/Under 3.5", false},
 		{"Football 2nd Half 1X2", 1, "2ND_HALF_1X2", "2nd Half 1X2", true},
 		{"Basketball 1st Quarter Winner", 2, "Q1_WINNER", "1st Quarter Winner", true},
 		{"Ice Hockey Regulation 1X2", 4, "1X2", "Regulation 1X2 (3-Way)", true},

@@ -49,9 +49,9 @@ func TestBlockedDefinitionsDeniedInBothWorkflows(t *testing.T) {
 	}
 }
 
-// TestConditionalFootballLiveBlocked proves the corners/cards trio stays prematch
-// bettable but is denied in the live workflow until live result evidence lands.
-// Prematch vs live readiness must not be inferred from each other.
+// TestConditionalFootballLiveBlocked proves the corners/cards trio is denied
+// in BOTH prematch and live workflows until result ingestion and card counting semantics are certified,
+// and remains blocked even if readiness denial alone were lifted (uncertified DOMAIN_CORNERS/DOMAIN_CARDS).
 func TestConditionalFootballLiveBlocked(t *testing.T) {
 	cases := []struct {
 		code string
@@ -68,13 +68,15 @@ func TestConditionalFootballLiveBlocked(t *testing.T) {
 			RuleVersion:         ruleVersionFor(1, c.code, PeriodFullTime),
 			Line:                linePtr(4.5),
 		}
-		if ok, reason := CanPlaceMarketCanonical(req); !ok {
-			t.Fatalf("[%s] prematch placement must remain allowed, reason=%q", c.code, reason)
+		if ok, reason := CanPlaceMarketCanonical(req); ok {
+			t.Fatalf("[%s] prematch placement must be denied fail-closed", c.code)
+		} else if !strings.Contains(reason, "MARKET_RELEASE_BLOCKED") && !strings.Contains(reason, "not yet certified") {
+			t.Fatalf("[%s] prematch denial reason = %q, want MARKET_RELEASE_BLOCKED or domain uncertified", c.code, reason)
 		}
 		if ok, reason := CanPlaceMarketCanonicalWorkflow(req, WorkflowLive); ok {
-			t.Fatalf("[%s] live placement must be denied pending live result evidence", c.code)
-		} else if !strings.Contains(reason, "MARKET_RELEASE_BLOCKED") {
-			t.Fatalf("[%s] live denial reason = %q, want MARKET_RELEASE_BLOCKED", c.code, reason)
+			t.Fatalf("[%s] live placement must be denied fail-closed", c.code)
+		} else if !strings.Contains(reason, "MARKET_RELEASE_BLOCKED") && !strings.Contains(reason, "not yet certified") {
+			t.Fatalf("[%s] live denial reason = %q, want MARKET_RELEASE_BLOCKED or domain uncertified", c.code, reason)
 		}
 	}
 }

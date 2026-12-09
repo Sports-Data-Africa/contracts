@@ -59,9 +59,9 @@ type readinessFlags struct {
 }
 
 type readinessEntry struct {
-	sportID int
-	code    string
-	period  string
+	sportID    int
+	code       string
+	period     string
 	byWorkflow map[Workflow]*readinessFlags
 }
 
@@ -349,11 +349,11 @@ func appendReadinessLedger(rec evidenceRecord) {
 // blockedEverywhere: no provider mapping path / no evidenced result source.
 // liveBlockedOnly: result-data evidence pending for the live workflow.
 var releaseDenialSeeds = []struct {
-	sportID   int
-	code      string
-	period    string
-	liveOnly  bool
-	reason    string
+	sportID  int
+	code     string
+	period   string
+	liveOnly bool
+	reason   string
 }{
 	{7, "RB_TOTAL_TRIES", PeriodFullTime, false,
 		"mapRugby deliberately excludes try/tries markets (provider_mapping.go) and tries result ingestion is not evidenced"},
@@ -361,20 +361,20 @@ var releaseDenialSeeds = []struct {
 		"fours aggregates result source is not evidenced in the pipeline"},
 	{8, "CK_MOST_SIXES", PeriodFullTime, false,
 		"sixes aggregates result source is not evidenced in the pipeline"},
-	{1, "FB_CORNERS_TOTAL", PeriodFullTime, true,
-		"corners counts proven for live settlement is pending (operator staging gate)"},
-	{1, "FB_CORNERS_1X2", PeriodFullTime, true,
-		"corners counts proven for live settlement is pending (operator staging gate)"},
-	{1, "FB_CORNERS_ODD_EVEN", PeriodFullTime, true,
-		"corners counts proven for live settlement is pending (operator staging gate)"},
-	{1, "FB_HT_CORNERS_TOTAL", PeriodHalfTime, true,
-		"corners counts proven for live settlement is pending (operator staging gate)"},
-	{1, "FB_CARDS_TOTAL", PeriodFullTime, true,
-		"cards counts proven for live settlement is pending (operator staging gate)"},
-	{1, "FB_CARDS_1X2", PeriodFullTime, true,
-		"cards counts proven for live settlement is pending (operator staging gate)"},
-	{1, "FB_CARDS_ODD_EVEN", PeriodFullTime, true,
-		"cards counts proven for live settlement is pending (operator staging gate)"},
+	{1, "FB_CORNERS_TOTAL", PeriodFullTime, false,
+		"corners result ingestion and provider settlement semantics are not certified; wagering disabled for prematch and live"},
+	{1, "FB_CORNERS_1X2", PeriodFullTime, false,
+		"corners result ingestion and provider settlement semantics are not certified; wagering disabled for prematch and live"},
+	{1, "FB_CORNERS_ODD_EVEN", PeriodFullTime, false,
+		"corners result ingestion and provider settlement semantics are not certified; wagering disabled for prematch and live"},
+	{1, "FB_HT_CORNERS_TOTAL", PeriodHalfTime, false,
+		"half-time corners result ingestion and provider settlement semantics are not certified; wagering disabled for prematch and live"},
+	{1, "FB_CARDS_TOTAL", PeriodFullTime, false,
+		"card counting and provider settlement semantics are not certified; wagering disabled for prematch and live"},
+	{1, "FB_CARDS_1X2", PeriodFullTime, false,
+		"card counting and provider settlement semantics are not certified; wagering disabled for prematch and live"},
+	{1, "FB_CARDS_ODD_EVEN", PeriodFullTime, false,
+		"card counting and provider settlement semantics are not certified; wagering disabled for prematch and live"},
 }
 
 func init() {

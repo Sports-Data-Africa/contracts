@@ -9,8 +9,6 @@ import (
 
 	authv1 "github.com/Sports-Data-Africa/contracts/auth/v1"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 // GRPCAuthValidator implements AuthValidator over internal gRPC to auth-service.
@@ -41,22 +39,16 @@ func (g *GRPCAuthValidator) ValidateAPIKey(ctx context.Context, rawKey string, r
 
 	resp, err := g.client.ValidateAPIKey(ctx, req)
 	if err != nil {
-		st, ok := status.FromError(err)
-		if ok {
-			switch st.Code() {
-			case codes.Unauthenticated:
-				return nil, ErrInvalidCredentials
-			case codes.PermissionDenied:
-				return nil, ErrEntitlementMissing
-			case codes.FailedPrecondition:
-				return nil, ErrAccountInactive
-			}
+		if mapped := mapGRPCError(err); mapped != nil {
+			return nil, mapped
 		}
 		return nil, fmt.Errorf("auth-service gRPC error: %w", err)
 	}
 
 	if !resp.Valid {
 		switch resp.ErrorCode {
+		case "CLIENT_AUTHORITY_UNAVAILABLE":
+			return nil, ErrAuthorityUnavailable
 		case "ACCOUNT_INACTIVE", "CLIENT_SUSPENDED":
 			return nil, ErrAccountInactive
 		case "ENTITLEMENT_MISSING":
@@ -72,17 +64,9 @@ func (g *GRPCAuthValidator) ValidateAPIKey(ctx context.Context, rawKey string, r
 	}
 
 	// Double-check local scope and sport rules on received contract
-	authCtx := &ClientAuthContext{
-		ClientID:      resp.ClientId,
-		ClientName:    resp.ClientName,
-		Plan:          resp.Plan,
-		Environment:   resp.Environment,
-		Scopes:        resp.Scopes,
-		AllowedSports: resp.AllowedSports,
-		KeyID:         resp.KeyId,
-		AuthMethod:    "API_KEY",
-		ExpiresAt:     time.Unix(resp.ExpiresAtUnix, 0),
-	}
+	authCtx := mapAuthorityFromValidateAPIKeyResponse(resp)
+	authCtx.AuthMethod = "API_KEY"
+	authCtx.ExpiresAt = time.Unix(resp.ExpiresAtUnix, 0)
 
 	if requiredScope != "" && !authCtx.HasScope(requiredScope) {
 		return nil, ErrEntitlementMissing
@@ -107,9 +91,8 @@ func (g *GRPCAuthValidator) ValidateWSToken(ctx context.Context, token string) (
 
 	resp, err := g.client.ValidateWSToken(ctx, req)
 	if err != nil {
-		st, ok := status.FromError(err)
-		if ok && st.Code() == codes.Unauthenticated {
-			return nil, ErrInvalidToken
+		if mapped := mapGRPCError(err); mapped != nil {
+			return nil, mapped
 		}
 		return nil, fmt.Errorf("auth-service gRPC error: %w", err)
 	}
@@ -121,7 +104,17 @@ func (g *GRPCAuthValidator) ValidateWSToken(ctx context.Context, token string) (
 		return nil, ErrInvalidToken
 	}
 
-	return &ClientAuthContext{
+	authCtx := mapAuthorityFromWSTokenResponse(resp)
+	authCtx.AuthMethod = "WS_TOKEN"
+	authCtx.ExpiresAt = time.Unix(resp.ExpiresAtUnix, 0)
+	return authCtx, nil
+}
+
+func mapAuthorityFromValidateAPIKeyResponse(resp *authv1.ValidateAPIKeyResponse) *ClientAuthContext {
+	if resp == nil {
+		return &ClientAuthContext{}
+	}
+	ctx := &ClientAuthContext{
 		ClientID:      resp.ClientId,
 		ClientName:    resp.ClientName,
 		Plan:          resp.Plan,
@@ -129,9 +122,47 @@ func (g *GRPCAuthValidator) ValidateWSToken(ctx context.Context, token string) (
 		Scopes:        resp.Scopes,
 		AllowedSports: resp.AllowedSports,
 		KeyID:         resp.KeyId,
-		AuthMethod:    "WS_TOKEN",
-		ExpiresAt:     time.Unix(resp.ExpiresAtUnix, 0),
-	}, nil
+	}
+	applyAuthoritySnapshot(ctx, resp.Authority)
+	return ctx
+}
+
+func mapAuthorityFromWSTokenResponse(resp *authv1.ValidateWSTokenResponse) *ClientAuthContext {
+	if resp == nil {
+		return &ClientAuthContext{}
+	}
+	ctx := &ClientAuthContext{
+		ClientID:      resp.ClientId,
+		ClientName:    resp.ClientName,
+		Plan:          resp.Plan,
+		Environment:   resp.Environment,
+		Scopes:        resp.Scopes,
+		AllowedSports: resp.AllowedSports,
+		KeyID:         resp.KeyId,
+	}
+	if resp.Authority != nil {
+		applyAuthoritySnapshot(ctx, &authv1.ClientAuthoritySnapshot{
+			ClientStatus:        resp.Authority.ClientStatus,
+			PrematchEnabled:     resp.Authority.PrematchEnabled,
+			LiveEnabled:         resp.Authority.LiveEnabled,
+			BettingEnabled:      resp.Authority.BettingEnabled,
+			EntitlementVersion:  resp.Authority.EntitlementVersion,
+			AuthorityPresent:    resp.Authority.AuthorityPresent,
+		})
+	}
+	return ctx
+}
+
+func applyAuthoritySnapshot(ctx *ClientAuthContext, snap *authv1.ClientAuthoritySnapshot) {
+	if ctx == nil || snap == nil {
+		return
+	}
+	ctx.ClientStatus = snap.ClientStatus
+	ctx.PrematchEnabled = snap.PrematchEnabled
+	ctx.LiveEnabled = snap.LiveEnabled
+	ctx.BettingEnabled = snap.BettingEnabled
+	ctx.EntitlementVersion = snap.EntitlementVersion
+	ctx.AuthorityPresent = snap.AuthorityPresent
 }
 
 // IssueWSToken validates the raw key and generates a token context

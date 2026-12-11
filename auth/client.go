@@ -90,6 +90,17 @@ func (c *CachedClient) Invalidate(clientID string, keyHash string) {
 	c.validator.Invalidate(clientID, keyHash)
 }
 
+// RefreshClientAuthority delegates to the underlying validator when it implements ClientAuthorityRefresher.
+func (c *CachedClient) RefreshClientAuthority(ctx context.Context, clientID string) (*ClientAuthContext, error) {
+	if c == nil || c.validator == nil {
+		return nil, ErrAuthDependencyUnavailable
+	}
+	if r, ok := c.validator.(ClientAuthorityRefresher); ok {
+		return r.RefreshClientAuthority(ctx, clientID)
+	}
+	return nil, ErrAuthDependencyUnavailable
+}
+
 // HandleInvalidationEvent processes an incoming invalidation event and purges local memory.
 func (c *CachedClient) HandleInvalidationEvent(evt *ClientAuthInvalidatedEvent) {
 	if evt == nil {

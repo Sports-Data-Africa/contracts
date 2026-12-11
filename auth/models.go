@@ -20,7 +20,9 @@ var (
 	ErrInvalidToken       = errors.New("INVALID_TOKEN")
 	ErrAPIKeyRevoked      = errors.New("API_KEY_REVOKED")
 	ErrAPIKeyGraceExpired = errors.New("API_KEY_GRACE_EXPIRED")
-	ErrEnvMismatch        = errors.New("ENVIRONMENT_MISMATCH")
+	ErrEnvMismatch                 = errors.New("ENVIRONMENT_MISMATCH")
+	ErrAuthorityUnavailable        = errors.New("CLIENT_AUTHORITY_UNAVAILABLE")
+	ErrAuthDependencyUnavailable   = errors.New("AUTH_DEPENDENCY_UNAVAILABLE")
 )
 
 const (
@@ -54,6 +56,14 @@ type ClientAuthContext struct {
 	KeyID         string    `json:"key_id"`
 	AuthMethod    string    `json:"auth_method"` // "API_KEY" or "WS_TOKEN"
 	ExpiresAt     time.Time `json:"expires_at"`
+
+	// Authoritative client lifecycle and product capabilities (auth-service). Fail closed when AuthorityPresent is false.
+	ClientStatus        string `json:"client_status"`
+	PrematchEnabled     bool   `json:"prematch_enabled"`
+	LiveEnabled         bool   `json:"live_enabled"`
+	BettingEnabled      bool   `json:"betting_enabled"`
+	EntitlementVersion  int64  `json:"entitlement_version"`
+	AuthorityPresent    bool   `json:"authority_present"`
 }
 
 

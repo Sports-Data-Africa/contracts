@@ -25,6 +25,17 @@ message ValidateAPIKeyRequest {
   int32 sport_id = 3;
 }
 
+// ClientAuthoritySnapshot is the versioned capability contract returned with a valid API key.
+// Edges must fail closed when authority_present is false.
+message ClientAuthoritySnapshot {
+  string client_status = 1; // ACTIVE, SUSPENDED, TERMINATED, SANDBOX
+  bool prematch_enabled = 2;
+  bool live_enabled = 3;
+  bool betting_enabled = 4;
+  int64 entitlement_version = 5;
+  bool authority_present = 6;
+}
+
 message ValidateAPIKeyResponse {
   bool valid = 1;
   string client_id = 2;
@@ -37,6 +48,7 @@ message ValidateAPIKeyResponse {
   int64 expires_at_unix = 9;
   string error_message = 10;
   string error_code = 11;
+  ClientAuthoritySnapshot authority = 12;
 }
 
 message ValidateWSTokenRequest {
@@ -55,6 +67,7 @@ message ValidateWSTokenResponse {
   int64 expires_at_unix = 9;
   string error_message = 10;
   string error_code = 11;
+  ClientAuthoritySnapshot authority = 12;
 }
 
 message GetClientEntitlementsRequest {
@@ -69,6 +82,7 @@ message GetClientEntitlementsResponse {
   repeated int32 allowed_sports = 5;
   int32 rate_limit_rpm = 6;
   repeated string ip_allowlist = 7;
+  ClientAuthoritySnapshot authority = 8;
 }
 
 message CheckClientStatusRequest {

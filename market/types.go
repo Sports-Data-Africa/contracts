@@ -19,6 +19,7 @@ func (k MarketRuleKey) String() string {
 
 // MarketDefinition represents the canonical blueprint for a customer-facing betting market.
 type MarketDefinition struct {
+	CanonicalMarketID    int      `json:"canonical_market_id"`
 	SportID              int      `json:"sport_id"`
 	MarketCode           string   `json:"market_code"`
 	MarketName           string   `json:"market_name"`

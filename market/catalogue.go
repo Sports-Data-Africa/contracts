@@ -1,6 +1,7 @@
 package market
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,9 +15,7 @@ var (
 func init() {
 	// Register all canonical market definitions across the 12 active sports
 	defs := []MarketDefinition{
-		// --------------------------------------------------------------------
 		// 1. FOOTBALL (SportID 1)
-		// --------------------------------------------------------------------
 		{
 			SportID:              1,
 			MarketCode:           "FB_1X2",
@@ -675,9 +674,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
 		// 2. BASKETBALL (SportID 2)
-		// --------------------------------------------------------------------
 		{
 			SportID:              2,
 			MarketCode:           "BB_MONEYLINE",
@@ -903,9 +900,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
 		// 3. TENNIS (SportID 3)
-		// --------------------------------------------------------------------
 		{
 			SportID:              3,
 			MarketCode:           "TN_MATCH_WINNER",
@@ -1019,9 +1014,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
-		// 4. ICE HOCKEY (SportID 4)
-		// --------------------------------------------------------------------
+		// 4 ICE HOCKEY (SportID 4)
 		{
 			SportID:              4,
 			MarketCode:           "IH_REGULATION_1X2",
@@ -1202,9 +1195,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
-		// 5. VOLLEYBALL (SportID 5)
-		// --------------------------------------------------------------------
+		// VOLLEYBALL (SportID 5)
 		{
 			SportID:              5,
 			MarketCode:           "VB_MATCH_WINNER",
@@ -1329,9 +1320,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
 		// 6. MMA (SportID 6)
-		// --------------------------------------------------------------------
 		{
 			SportID:              6,
 			MarketCode:           "MM_FIGHT_WINNER",
@@ -1378,9 +1367,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
 		// 7. RUGBY (SportID 7)
-		// --------------------------------------------------------------------
 		{
 			SportID:              7,
 			MarketCode:           "RB_1X2",
@@ -1453,9 +1440,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
 		// 8. CRICKET (SportID 8)
-		// --------------------------------------------------------------------
 		{
 			SportID:              8,
 			MarketCode:           "CK_1X2",
@@ -1535,9 +1520,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
 		// 9. AMERICAN FOOTBALL (SportID 9)
-		// --------------------------------------------------------------------
 		{
 			SportID:              9,
 			MarketCode:           "AF_MONEYLINE",
@@ -1703,9 +1686,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
 		// 10. HANDBALL (SportID 10)
-		// --------------------------------------------------------------------
 		{
 			SportID:              10,
 			MarketCode:           "HB_1X2",
@@ -1880,9 +1861,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
 		// 11. BASEBALL (SportID 11)
-		// --------------------------------------------------------------------
 		{
 			SportID:              11,
 			MarketCode:           "BS_MONEYLINE",
@@ -1969,9 +1948,7 @@ func init() {
 			Status:               MarketStatusActive,
 		},
 
-		// --------------------------------------------------------------------
 		// 13. TABLE TENNIS (SportID 13)
-		// --------------------------------------------------------------------
 		{
 			SportID:              13,
 			MarketCode:           "TT_MATCH_WINNER",
@@ -2107,10 +2084,47 @@ func defKey(sportID int, marketCode, period string) string {
 }
 
 // RegisterDefinition registers a canonical market definition.
+// Every market MUST have an explicit permanent entry in canonicalMarketIDRegistry.
+// Any attempt to register a market outside the permanent manifest, or to change, remove,
+// collide with, or reuse a retired canonical_market_id panics immediately.
 func RegisterDefinition(def MarketDefinition) {
 	catalogueMu.Lock()
 	defer catalogueMu.Unlock()
-	catalogue[defKey(def.SportID, def.MarketCode, def.Period)] = def
+
+	if def.CanonicalMarketID < 0 {
+		panic(fmt.Sprintf("invalid negative canonical_market_id %d for %d:%s:%s", def.CanonicalMarketID, def.SportID, def.MarketCode, def.Period))
+	}
+
+	def.Period = NormalizeCanonicalPeriod(def.Period)
+	key := defKey(def.SportID, def.MarketCode, def.Period)
+
+	staticID, hasStatic := canonicalMarketIDRegistry[key]
+	if !hasStatic {
+		panic(fmt.Sprintf("cannot register market %s without an explicit permanent entry in canonicalMarketIDRegistry", key))
+	}
+
+	existingDef, hasExisting := catalogue[key]
+	if hasExisting && existingDef.CanonicalMarketID > 0 {
+		if def.CanonicalMarketID != existingDef.CanonicalMarketID {
+			panic(fmt.Sprintf("cannot change or remove registered canonical_market_id for %s: existing=%d, attempted=%d", key, existingDef.CanonicalMarketID, def.CanonicalMarketID))
+		}
+	}
+
+	if def.CanonicalMarketID == 0 {
+		def.CanonicalMarketID = staticID
+	} else if def.CanonicalMarketID != staticID {
+		panic(fmt.Sprintf("cannot change permanent canonical_market_id for %s: permanent=%d, attempted=%d", key, staticID, def.CanonicalMarketID))
+	}
+
+	if retiredKey, isRetired := retiredCanonicalMarketIDs[def.CanonicalMarketID]; isRetired {
+		panic(fmt.Sprintf("cannot reuse retired canonical_market_id %d (reserved for %s) for %s", def.CanonicalMarketID, retiredKey, key))
+	}
+	if existingKey, exists := registeredIDToKey[def.CanonicalMarketID]; exists && existingKey != key {
+		panic(fmt.Sprintf("duplicate canonical_market_id %d for %s and %s", def.CanonicalMarketID, existingKey, key))
+	}
+	registeredIDToKey[def.CanonicalMarketID] = key
+
+	catalogue[key] = def
 }
 
 // GetMarketDefinition finds a market definition.

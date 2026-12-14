@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Sports-Data-Africa/contracts/market"
 )
 
 const (
@@ -70,12 +72,15 @@ var (
 )
 
 // LegSpec defines the immutable canonical identity and snapshot metadata of a single Bet Builder leg.
+// Internal provider IDs are strictly excluded from JSON serialization so base64-encoded Ed25519
+// quote tokens never expose upstream provider market or selection identifiers.
 type LegSpec struct {
 	LegID               string   `json:"leg_id"`
 	FixtureID           int64    `json:"fixture_id"`
 	CanonicalFixtureID  string   `json:"canonical_fixture_id"`
-	ProviderMarketID    int      `json:"provider_market_id"`
-	ProviderSelectionID int      `json:"provider_selection_id"`
+	CanonicalMarketID   int      `json:"canonical_market_id,omitempty"`
+	ProviderMarketID    int      `json:"-"`
+	ProviderSelectionID int      `json:"-"`
 	CanonicalMarketCode string   `json:"canonical_market_code"`
 	Period              string   `json:"period"`
 	LineValue           *float64 `json:"line_value,omitempty"`
@@ -192,6 +197,11 @@ func NormalizeAndSortLegs(legs []LegSpec) []LegSpec {
 			v := *cp.LineValue
 			cp.LineValue = &v
 		}
+		if cp.CanonicalMarketID <= 0 && cp.CanonicalMarketCode != "" {
+			if cid, ok := market.LookupMarketID(1, cp.CanonicalMarketCode, cp.Period); ok {
+				cp.CanonicalMarketID = cid
+			}
+		}
 		lineStr := FormatLineCanonical(cp.LineValue, cp.Specifier)
 		cp.LegID = ComputeLegID(cp.CanonicalFixtureID, cp.CanonicalMarketCode, cp.Period, cp.Specifier, lineStr, cp.SelectionCode)
 		out[i] = cp
@@ -200,16 +210,16 @@ func NormalizeAndSortLegs(legs []LegSpec) []LegSpec {
 		if out[i].LegID != out[j].LegID {
 			return out[i].LegID < out[j].LegID
 		}
-		if out[i].ProviderMarketID != out[j].ProviderMarketID {
-			return out[i].ProviderMarketID < out[j].ProviderMarketID
+		if out[i].CanonicalMarketID != out[j].CanonicalMarketID {
+			return out[i].CanonicalMarketID < out[j].CanonicalMarketID
 		}
-		return out[i].ProviderSelectionID < out[j].ProviderSelectionID
+		return out[i].SelectionCode < out[j].SelectionCode
 	})
 	return out
 }
 
 // ComputeLegsHash computes an immutable SHA-256 digest binding the exact sorted legs,
-// market/selection IDs, periods, lines, specifiers, and feed/catalogue versions.
+// permanent canonical market IDs, periods, lines, specifiers, selections, and feed/catalogue versions.
 func ComputeLegsHash(legs []LegSpec) string {
 	sorted := NormalizeAndSortLegs(legs)
 	var b strings.Builder
@@ -217,12 +227,11 @@ func ComputeLegsHash(legs []LegSpec) string {
 		if i > 0 {
 			b.WriteByte(';')
 		}
-		fmt.Fprintf(&b, "%s:%d:%s:%d:%d:%s:%s:%s:%s:%s:%d:%d:%d:%d",
+		fmt.Fprintf(&b, "%s:%d:%s:%d:%s:%s:%s:%s:%s:%d:%d:%d:%d",
 			l.LegID,
 			l.FixtureID,
 			l.CanonicalFixtureID,
-			l.ProviderMarketID,
-			l.ProviderSelectionID,
+			l.CanonicalMarketID,
 			l.CanonicalMarketCode,
 			l.Period,
 			FormatLineCanonical(l.LineValue, l.Specifier),

@@ -3,10 +3,14 @@ package betbuilder
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/Sports-Data-Africa/contracts/b2b"
 )
 
 func ptrF(v float64) *float64 { return &v }
@@ -290,6 +294,26 @@ func TestEd25519QuoteSigningVerificationAndRotation(t *testing.T) {
 	verified1, err := verifier.VerifyQuote(signed1.Token, now.Add(5*time.Second), "dosika", AccountModeReal)
 	if err != nil || verified1.QuoteID != "q_12345" {
 		t.Fatalf("expected signed1 verification to succeed, got err=%v", err)
+	}
+
+	// Security regression: base64-decode quote_token payload and verify ZERO provider IDs or upstream leakage,
+	// while permanent canonical_market_id (1001, 1004) IS preserved.
+	tokenParts := strings.Split(signed1.Token, ".")
+	if len(tokenParts) != 2 {
+		t.Fatalf("expected 2-part token, got %d", len(tokenParts))
+	}
+	decodedTokenBytes, decErr := base64.RawURLEncoding.DecodeString(tokenParts[0])
+	if decErr != nil {
+		t.Fatalf("failed to base64-decode quote_token payload: %v", decErr)
+	}
+	if violations := b2b.CheckNoProviderLeakage(decodedTokenBytes); len(violations) > 0 {
+		t.Fatalf("SECURITY VIOLATION: quote_token leaked internal provider fields: %v\npayload=%s", violations, string(decodedTokenBytes))
+	}
+	if strings.Contains(string(decodedTokenBytes), "provider_market_id") || strings.Contains(string(decodedTokenBytes), "provider_selection_id") {
+		t.Fatalf("SECURITY VIOLATION: quote_token contains provider market/selection IDs: %s", string(decodedTokenBytes))
+	}
+	if len(verified1.Legs) != 2 || verified1.Legs[0].CanonicalMarketID <= 0 || verified1.Legs[1].CanonicalMarketID <= 0 {
+		t.Fatalf("expected permanent canonical_market_id populated on verified quote legs, got %+v", verified1.Legs)
 	}
 
 	// Key rotation: kid-v2 verifies cleanly with same multi-key verifier

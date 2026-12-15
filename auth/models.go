@@ -58,12 +58,14 @@ type ClientAuthContext struct {
 	ExpiresAt     time.Time `json:"expires_at"`
 
 	// Authoritative client lifecycle and product capabilities (auth-service). Fail closed when AuthorityPresent is false.
-	ClientStatus        string `json:"client_status"`
-	PrematchEnabled     bool   `json:"prematch_enabled"`
-	LiveEnabled         bool   `json:"live_enabled"`
-	BettingEnabled      bool   `json:"betting_enabled"`
-	EntitlementVersion  int64  `json:"entitlement_version"`
-	AuthorityPresent    bool   `json:"authority_present"`
+	ClientStatus       string   `json:"client_status"`
+	PrematchEnabled    bool     `json:"prematch_enabled"`
+	LiveEnabled        bool     `json:"live_enabled"`
+	BettingEnabled     bool     `json:"betting_enabled"`
+	EntitlementVersion int64    `json:"entitlement_version"`
+	AuthorityPresent   bool     `json:"authority_present"`
+	IPAllowlist        []string `json:"ip_allowlist,omitempty"`
+	RateLimitRPM       int      `json:"rate_limit_rpm,omitempty"`
 }
 
 

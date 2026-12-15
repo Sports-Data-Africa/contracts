@@ -68,6 +68,16 @@ func (g *GRPCAuthValidator) ValidateAPIKey(ctx context.Context, rawKey string, r
 	authCtx.AuthMethod = "API_KEY"
 	authCtx.ExpiresAt = time.Unix(resp.ExpiresAtUnix, 0)
 
+	// Enrich with authoritative IP allowlist & rate limit from GetClientEntitlements (cached by CachedClient).
+	if entResp, entErr := g.client.GetClientEntitlements(ctx, &authv1.GetClientEntitlementsRequest{ClientId: resp.ClientId}); entErr == nil && entResp != nil {
+		if len(entResp.IpAllowlist) > 0 {
+			authCtx.IPAllowlist = append([]string(nil), entResp.IpAllowlist...)
+		}
+		if entResp.RateLimitRpm > 0 {
+			authCtx.RateLimitRPM = int(entResp.RateLimitRpm)
+		}
+	}
+
 	if requiredScope != "" && !authCtx.HasScope(requiredScope) {
 		return nil, ErrEntitlementMissing
 	}

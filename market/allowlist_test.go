@@ -44,16 +44,16 @@ func TestIsMarketSettleableAndAllowlisted_Matrix(t *testing.T) {
 		{"Football Corners Over/Under", 1, "FB_CORNERS_TOTAL", "Corners Over/Under 9.5", false},
 		{"Football Cards Over/Under", 1, "FB_CARDS_TOTAL", "Cards Over/Under 3.5", false},
 		{"Football 2nd Half 1X2", 1, "2ND_HALF_1X2", "2nd Half 1X2", true},
-		{"Basketball 1st Quarter Winner", 2, "Q1_WINNER", "1st Quarter Winner", true},
-		{"Ice Hockey Regulation 1X2", 4, "1X2", "Regulation 1X2 (3-Way)", true},
+		{"Basketball 1st Quarter Winner", 2, "Q1_WINNER", "1st Quarter Winner", false},
+		{"Ice Hockey Regulation 1X2", 4, "1X2", "Regulation 1X2 (3-Way)", false},
 		{"Table Tennis Match Winner", 13, "TT_MATCH_WINNER", "Match Winner", true},
-		{"MMA Method of Victory", 6, "MM_METHOD_OF_VICTORY", "Method of Victory", true},
+		{"MMA Method of Victory", 6, "MM_METHOD_OF_VICTORY", "Method of Victory", false},
 		// Operator release decision (Reports/market_release_readiness.md List 2):
 		// these definitions are registered and rule-backed but their result-data
 		// sources are not evidenced, so they are DENIED until proven — expected false.
 		{"Rugby Tries", 7, "TOTAL_TRIES", "Total Tries Over/Under 4.5", false},
 		{"Cricket Most Sixes", 8, "MOST_SIXES", "Most Sixes", false},
-		{"Tennis Total Games", 3, "TOTAL_GAMES", "Total Games Over/Under 21.5", true},
+		{"Tennis Total Games", 3, "TOTAL_GAMES", "Total Games Over/Under 21.5", false},
 		{"American Football Released", 9, "AF_MONEYLINE", "Moneyline", true},
 		{"Handball Released", 10, "HB_1X2", "Match Result", true},
 		{"Baseball Released", 11, "BS_MONEYLINE", "Moneyline", true},

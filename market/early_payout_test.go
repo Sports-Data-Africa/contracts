@@ -474,8 +474,8 @@ func TestProviderMapping_EarlyPayouts(t *testing.T) {
 	if res2UP.CanonicalMarketCode != "FB_1X2_2UP" {
 		t.Errorf("Expected canonical code FB_1X2_2UP, got %s", res2UP.CanonicalMarketCode)
 	}
-	if res2UP.Status != MarketStatusActive {
-		t.Errorf("Expected MarketStatusActive for FB_1X2_2UP, got %s (reason: %s)", res2UP.Status, res2UP.Reason)
+	if res2UP.Status != MarketStatusDisabledUnsupported {
+		t.Errorf("Expected MarketStatusDisabledUnsupported for FB_1X2_2UP (release-denied until timeline carried), got %s (reason: %s)", res2UP.Status, res2UP.Reason)
 	}
 
 	// SportyBet 60200 maps to FB_1X2_1UP (ACTIVE)
@@ -493,7 +493,7 @@ func TestProviderMapping_EarlyPayouts(t *testing.T) {
 	if res1UP.CanonicalMarketCode != "FB_1X2_1UP" {
 		t.Errorf("Expected canonical code FB_1X2_1UP, got %s", res1UP.CanonicalMarketCode)
 	}
-	if res1UP.Status != MarketStatusActive {
-		t.Errorf("Expected MarketStatusActive for FB_1X2_1UP, got %s (reason: %s)", res1UP.Status, res1UP.Reason)
+	if res1UP.Status != MarketStatusDisabledUnsupported {
+		t.Errorf("Expected MarketStatusDisabledUnsupported for FB_1X2_1UP (release-denied until timeline carried), got %s (reason: %s)", res1UP.Status, res1UP.Reason)
 	}
 }

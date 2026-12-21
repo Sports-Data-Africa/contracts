@@ -569,7 +569,15 @@ func TestPhase4_ShadowReconciliationEvaluation(t *testing.T) {
 		{
 			name: "Volleyball Total Points Under", sportID: 5, sportName: "Volleyball", marketCode: "VB_TOTAL_POINTS", period: "FT",
 			selCode: "UNDER", line: floatPtr(180.5), odds: 1.85, stake: 100.0,
-			state:        market.CanonicalEventState{IsFinished: true, Score: market.ScoreData{Home: 75, Away: 60}}, // 135 total
+			state: market.CanonicalEventState{
+				IsFinished: true,
+				Score:      market.ScoreData{Home: 3, Away: 0},
+				PeriodScores: map[string]market.ScoreData{
+					"S1": {Home: 25, Away: 20},
+					"S2": {Home: 25, Away: 20},
+					"S3": {Home: 25, Away: 20}, // 135 total points < 180.5 -> WON
+				},
+			},
 			expectedStat: market.BetStatusWon, expectedPay: 185.0,
 			scope: "CERTIFIED_MARKET_RECONCILIATION",
 		},
@@ -997,7 +1005,7 @@ func TestPhase4_2_CertifiedRuleSemanticsAndResultDataIntegrityAudit(t *testing.T
 				Period:              c.Period,
 			}
 			evalRes := rule.Evaluate(missingState, bet)
-			if evalRes.Settled || (evalRes.Status != market.BetStatusSettlementHold && evalRes.Status != market.BetStatusOpen) {
+			if evalRes.Settled || (evalRes.Status != market.BetStatusSettlementHold && evalRes.Status != market.BetStatusOpen && evalRes.Status != market.BetStatusManualReview) {
 				t.Errorf("[Sport %d RawID %s %s] Period market settled improperly on missing period data! Status=%s, Settled=%v",
 					c.CanonicalSportID, c.RawMarketID, c.CanonicalMarketCode, evalRes.Status, evalRes.Settled)
 				missingDataFailClosed = false

@@ -126,17 +126,33 @@ func (r *BasketballTotalsRule) Evaluate(state CanonicalEventState, bet BetSelect
 	var periodDone bool
 
 	if r.Period == PeriodHalfTime {
+		periodDone = state.IsPeriodFinished[PeriodHalfTime] || state.Status == FixtureStatusHT || state.IsFinished
+		hasHT := false
 		if ht, ok := state.PeriodScores["1H"]; ok {
 			currentPoints = ht.Home + ht.Away
+			hasHT = true
 		} else if ht, ok := state.PeriodScores["HT"]; ok {
 			currentPoints = ht.Home + ht.Away
-		} else {
-			// Sum Q1 + Q2
-			q1 := state.PeriodScores["Q1"]
-			q2 := state.PeriodScores["Q2"]
-			currentPoints = q1.Home + q1.Away + q2.Home + q2.Away
+			hasHT = true
+		} else if q1, ok1 := state.PeriodScores["Q1"]; ok1 {
+			if q2, ok2 := state.PeriodScores["Q2"]; ok2 {
+				currentPoints = q1.Home + q1.Away + q2.Home + q2.Away
+				hasHT = true
+			}
 		}
-		periodDone = state.IsPeriodFinished[PeriodHalfTime] || state.Status == FixtureStatusHT || state.IsFinished
+		if !hasHT {
+			if periodDone {
+				return SettlementResult{
+					Status:         BetStatusManualReview,
+					Settled:        false,
+					Timing:         TimingPeriodEnd,
+					Reason:         "Missing authoritative Basketball HT (1H/HT or Q1+Q2) period score (fail-closed)",
+					RequiredDomain: DomainPeriodScore,
+					EvaluatedAt:    time.Now(),
+				}
+			}
+			return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainPeriodScore}
+		}
 	} else {
 		currentPoints = state.Score.Home + state.Score.Away
 		periodDone = state.IsFinished
@@ -211,10 +227,21 @@ func (r *BasketballQuarterTotalsRule) Evaluate(state CanonicalEventState, bet Be
 	qScore, ok := state.PeriodScores[r.Quarter]
 	isQuarterDone := state.IsPeriodFinished[r.Quarter] || state.IsFinished
 
-	current := 0
-	if ok {
-		current = qScore.Home + qScore.Away
+	if !ok {
+		if isQuarterDone {
+			return SettlementResult{
+				Status:         BetStatusManualReview,
+				Settled:        false,
+				Timing:         TimingPeriodEnd,
+				Reason:         fmt.Sprintf("Missing authoritative Basketball %s period score (fail-closed)", r.Quarter),
+				RequiredDomain: DomainPeriodScore,
+				EvaluatedAt:    time.Now(),
+			}
+		}
+		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainPeriodScore}
 	}
+
+	current := qScore.Home + qScore.Away
 
 	line := 52.5
 	if bet.Line != nil {

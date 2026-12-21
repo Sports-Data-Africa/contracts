@@ -132,8 +132,9 @@ func TestMapProviderMarket_RealCapturedPayloadFixtures(t *testing.T) {
 			expectMetric:  MetricGoals,
 			expectTarget:  TargetMatch,
 			expectNormSel: "OVER",
-			expectLine:    48.5,
-			expectStatus:  MarketStatusActive,
+			expectLine:          48.5,
+			expectStatus:        MarketStatusDisabledUnsupported,
+			expectReasonContain: "MARKET_RELEASE_BLOCKED",
 		},
 		{
 			name: "SportyBet Captured: Tennis Set 1 Winner (Certified Period SET1)",
@@ -153,8 +154,9 @@ func TestMapProviderMarket_RealCapturedPayloadFixtures(t *testing.T) {
 			expectFormula: FormulaMoneyline,
 			expectMetric:  MetricGoals,
 			expectTarget:  TargetMatch,
-			expectNormSel: "1",
-			expectStatus:  MarketStatusActive,
+			expectNormSel:       "1",
+			expectStatus:        MarketStatusDisabledUnsupported,
+			expectReasonContain: "MARKET_RELEASE_BLOCKED",
 		},
 		{
 			name: "SportyBet Captured: Corners Over/Under (Uncertified Domain DOMAIN_CORNERS fails closed)",

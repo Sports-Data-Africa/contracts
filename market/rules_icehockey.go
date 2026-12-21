@@ -38,17 +38,23 @@ func (r *IceHockeyRegulation1X2Rule) Evaluate(state CanonicalEventState, bet Bet
 	if !state.IsFinished {
 		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingEventEnd, RequiredDomain: DomainScore}
 	}
-	// Regulation score: P1 + P2 + P3
-	p1 := state.PeriodScores["P1"]
-	p2 := state.PeriodScores["P2"]
-	p3 := state.PeriodScores["P3"]
+	// Regulation score: require explicit P1+P2+P3 period scores (never fall back to FT score which may include OT/SO).
+	p1, ok1 := state.PeriodScores["P1"]
+	p2, ok2 := state.PeriodScores["P2"]
+	p3, ok3 := state.PeriodScores["P3"]
 
+	if !ok1 || !ok2 || !ok3 {
+		return SettlementResult{
+			Status:         BetStatusManualReview,
+			Settled:        false,
+			Timing:         TimingEventEnd,
+			Reason:         "Missing authoritative Ice Hockey regulation P1-P3 period scores (fail-closed)",
+			RequiredDomain: DomainScore,
+			EvaluatedAt:    time.Now(),
+		}
+	}
 	h := p1.Home + p2.Home + p3.Home
 	a := p1.Away + p2.Away + p3.Away
-	if h == 0 && a == 0 && (state.Score.Home > 0 || state.Score.Away > 0) && state.ExtraTime == nil {
-		h = state.Score.Home
-		a = state.Score.Away
-	}
 
 	sel := strings.ToUpper(strings.TrimSpace(bet.SelectionCode))
 	won := (sel == "1" || sel == "HOME") && h > a ||
@@ -230,10 +236,21 @@ func (r *IceHockeyPeriodTotalsRule) Evaluate(state CanonicalEventState, bet BetS
 	pScore, ok := state.PeriodScores[pKey]
 	isPeriodDone := state.IsPeriodFinished[r.Period] || state.IsFinished
 
-	current := 0
-	if ok {
-		current = pScore.Home + pScore.Away
+	if !ok {
+		if isPeriodDone {
+			return SettlementResult{
+				Status:         BetStatusManualReview,
+				Settled:        false,
+				Timing:         TimingPeriodEnd,
+				Reason:         fmt.Sprintf("Missing authoritative Ice Hockey %s period score (fail-closed)", pKey),
+				RequiredDomain: DomainPeriodScore,
+				EvaluatedAt:    time.Now(),
+			}
+		}
+		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainPeriodScore}
 	}
+
+	current := pScore.Home + pScore.Away
 
 	line := 1.5
 	if bet.Line != nil {
@@ -353,9 +370,19 @@ func (r *IceHockeyHighestScoringPeriodRule) Evaluate(state CanonicalEventState, 
 	if !state.IsFinished {
 		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingEventEnd, RequiredDomain: DomainPeriodScore}
 	}
-	p1Score := state.PeriodScores["P1"]
-	p2Score := state.PeriodScores["P2"]
-	p3Score := state.PeriodScores["P3"]
+	p1Score, ok1 := state.PeriodScores["P1"]
+	p2Score, ok2 := state.PeriodScores["P2"]
+	p3Score, ok3 := state.PeriodScores["P3"]
+	if !ok1 || !ok2 || !ok3 {
+		return SettlementResult{
+			Status:         BetStatusManualReview,
+			Settled:        false,
+			Timing:         TimingEventEnd,
+			Reason:         "Missing authoritative Ice Hockey P1-P3 period scores for highest scoring period (fail-closed)",
+			RequiredDomain: DomainPeriodScore,
+			EvaluatedAt:    time.Now(),
+		}
+	}
 
 	p1Total := p1Score.Home + p1Score.Away
 	p2Total := p2Score.Home + p2Score.Away

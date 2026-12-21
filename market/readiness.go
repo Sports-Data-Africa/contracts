@@ -375,6 +375,99 @@ var releaseDenialSeeds = []struct {
 		"card counting and provider settlement semantics are not certified; wagering disabled for prematch and live"},
 	{1, "FB_CARDS_ODD_EVEN", PeriodFullTime, false,
 		"card counting and provider settlement semantics are not certified; wagering disabled for prematch and live"},
+
+	// Football early payout markets require goal timeline data not carried by CertifiedResultPayload
+	{1, "FB_1X2_1UP", PeriodFullTime, false,
+		"1UP early payout requires goal timeline data not carried by terminal CertifiedResultPayload"},
+	{1, "FB_1X2_2UP", PeriodFullTime, false,
+		"2UP early payout requires goal timeline data not carried by terminal CertifiedResultPayload"},
+
+	// Basketball HT & quarter markets require authoritative period scores not carried by Odibets/CertifiedResultPayload
+	{2, "BB_TOTAL_POINTS", PeriodHalfTime, false,
+		"basketball HT totals require corroborated 1H/HT or Q1+Q2 period scores not guaranteed in terminal payload"},
+	{2, "BB_1H_WINNER", PeriodHalfTime, false,
+		"basketball 1H winner requires corroborated 1H/HT period scores"},
+	{2, "BB_1H_SPREAD", PeriodHalfTime, false,
+		"basketball 1H spread requires corroborated 1H/HT period scores"},
+	{2, "BB_QUARTER_WINNER", PeriodQuarter1, false, "basketball Q1 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_WINNER", PeriodQuarter2, false, "basketball Q2 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_WINNER", PeriodQuarter3, false, "basketball Q3 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_WINNER", PeriodQuarter4, false, "basketball Q4 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_TOTALS", PeriodQuarter1, false, "basketball Q1 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_TOTALS", PeriodQuarter2, false, "basketball Q2 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_TOTALS", PeriodQuarter3, false, "basketball Q3 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_TOTALS", PeriodQuarter4, false, "basketball Q4 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_SPREAD", PeriodQuarter1, false, "basketball Q1 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_SPREAD", PeriodQuarter2, false, "basketball Q2 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_SPREAD", PeriodQuarter3, false, "basketball Q3 period scores not carried by terminal payload"},
+	{2, "BB_QUARTER_SPREAD", PeriodQuarter4, false, "basketball Q4 period scores not carried by terminal payload"},
+
+	// Tennis game/set markets require TennisSets[] not carried by CertifiedResultPayload
+	{3, "TN_TOTAL_GAMES", PeriodFullTime, false, "tennis total games requires TennisSets[] not carried by terminal payload"},
+	{3, "TN_GAME_HANDICAP", PeriodFullTime, false, "tennis game handicap requires TennisSets[] not carried by terminal payload"},
+	{3, "TN_SET_WINNER", PeriodSet1, false, "tennis set winner requires TennisSets[] not carried by terminal payload"},
+	{3, "TN_SET_WINNER", PeriodSet2, false, "tennis set winner requires TennisSets[] not carried by terminal payload"},
+	{3, "TN_SET_WINNER", PeriodSet3, false, "tennis set winner requires TennisSets[] not carried by terminal payload"},
+	{3, "TN_SET_WINNER", PeriodSet4, false, "tennis set winner requires TennisSets[] not carried by terminal payload"},
+	{3, "TN_SET_WINNER", PeriodSet5, false, "tennis set winner requires TennisSets[] not carried by terminal payload"},
+
+	// Ice Hockey regulation & period markets require P1-P3 / ExtraTime data not carried by CertifiedResultPayload
+	{4, "IH_REGULATION_1X2", PeriodFullTime, false, "ice hockey regulation 1X2 requires P1-P3 period scores or overtime flag"},
+	{4, "IH_PERIOD_1X2", PeriodPeriod1, false, "ice hockey P1 period scores not carried by terminal payload"},
+	{4, "IH_PERIOD_1X2", PeriodPeriod2, false, "ice hockey P2 period scores not carried by terminal payload"},
+	{4, "IH_PERIOD_1X2", PeriodPeriod3, false, "ice hockey P3 period scores not carried by terminal payload"},
+	{4, "IH_PERIOD_TOTALS", PeriodPeriod1, false, "ice hockey P1 period scores not carried by terminal payload"},
+	{4, "IH_PERIOD_TOTALS", PeriodPeriod2, false, "ice hockey P2 period scores not carried by terminal payload"},
+	{4, "IH_PERIOD_TOTALS", PeriodPeriod3, false, "ice hockey P3 period scores not carried by terminal payload"},
+	{4, "IH_HIGHEST_SCORING_PERIOD", PeriodFullTime, false, "ice hockey P1-P3 period scores not carried by terminal payload"},
+
+	// Volleyball point & individual set markets require set point scores not carried by CertifiedResultPayload
+	{5, "VB_TOTAL_POINTS", PeriodFullTime, false, "volleyball total points requires per-set point scores not carried by terminal payload"},
+	{5, "VB_POINT_HANDICAP", PeriodFullTime, false, "volleyball point handicap requires per-set point scores not carried by terminal payload"},
+	{5, "VB_ODD_EVEN", PeriodFullTime, false, "volleyball point odd/even requires per-set point scores not carried by terminal payload"},
+	{5, "VB_SET_WINNER", PeriodSet1, false, "volleyball S1 set scores not carried by terminal payload"},
+	{5, "VB_SET_WINNER", PeriodSet2, false, "volleyball S2 set scores not carried by terminal payload"},
+	{5, "VB_SET_WINNER", PeriodSet3, false, "volleyball S3 set scores not carried by terminal payload"},
+	{5, "VB_SET_WINNER", PeriodSet4, false, "volleyball S4 set scores not carried by terminal payload"},
+	{5, "VB_SET_WINNER", PeriodSet5, false, "volleyball S5 set scores not carried by terminal payload"},
+
+	// MMA round/method markets require state.MMA not carried by CertifiedResultPayload
+	{6, "MM_METHOD_OF_VICTORY", PeriodFullTime, false, "MMA method of victory requires MMA result state not carried by terminal payload"},
+	{6, "MM_TOTAL_ROUNDS", PeriodFullTime, false, "MMA total rounds requires MMA result state not carried by terminal payload"},
+	{6, "MM_GOES_DISTANCE", PeriodFullTime, false, "MMA goes distance requires MMA result state not carried by terminal payload"},
+
+	// Rugby HT markets depend on live-captured HT ticks not guaranteed in terminal payload
+	{7, "RB_HT_1X2", PeriodHalfTime, false, "rugby HT period scores not guaranteed in terminal payload"},
+
+	// American Football HT & quarter markets require period scores not carried by terminal payload
+	{9, "AF_TOTAL_POINTS", PeriodHalfTime, false, "american football HT totals require period scores not carried by terminal payload"},
+	{9, "AF_1H_WINNER", PeriodHalfTime, false, "american football 1H winner requires period scores not carried by terminal payload"},
+	{9, "AF_1H_SPREAD", PeriodHalfTime, false, "american football 1H spread requires period scores not carried by terminal payload"},
+	{9, "AF_QUARTER_WINNER", PeriodQuarter1, false, "american football Q1 period scores not carried by terminal payload"},
+	{9, "AF_QUARTER_WINNER", PeriodQuarter2, false, "american football Q2 period scores not carried by terminal payload"},
+	{9, "AF_QUARTER_WINNER", PeriodQuarter3, false, "american football Q3 period scores not carried by terminal payload"},
+	{9, "AF_QUARTER_WINNER", PeriodQuarter4, false, "american football Q4 period scores not carried by terminal payload"},
+
+	// Handball HT markets depend on live-captured HT ticks not guaranteed in terminal payload
+	{10, "HB_1X2", PeriodHalfTime, false, "handball HT period scores not guaranteed in terminal payload"},
+	{10, "HB_HT_1X2", PeriodHalfTime, false, "handball HT period scores not guaranteed in terminal payload"},
+	{10, "HB_TOTAL_GOALS", PeriodHalfTime, false, "handball HT period scores not guaranteed in terminal payload"},
+	{10, "HB_HOME_TOTALS", PeriodHalfTime, false, "handball HT period scores not guaranteed in terminal payload"},
+	{10, "HB_AWAY_TOTALS", PeriodHalfTime, false, "handball HT period scores not guaranteed in terminal payload"},
+
+	// Baseball F5 markets require Baseball.Innings[] not carried by CertifiedResultPayload
+	{11, "BS_F5_MONEYLINE", "F5", false, "baseball F5 moneyline requires innings data not carried by terminal payload"},
+	{11, "BS_F5_TOTAL", "F5", false, "baseball F5 total requires innings data not carried by terminal payload"},
+	{11, "BS_F5_RUN_LINE", "F5", false, "baseball F5 run line requires innings data not carried by terminal payload"},
+
+	// Table Tennis point & individual game markets require per-game point scores not carried by CertifiedResultPayload
+	{13, "TT_TOTAL_POINTS", PeriodFullTime, false, "table tennis total points requires per-game point scores not carried by terminal payload"},
+	{13, "TT_POINT_HANDICAP", PeriodFullTime, false, "table tennis point handicap requires per-game point scores not carried by terminal payload"},
+	{13, "TT_GAME_WINNER", "GAME1", false, "table tennis G1 game scores not carried by terminal payload"},
+	{13, "TT_GAME_WINNER", "GAME2", false, "table tennis G2 game scores not carried by terminal payload"},
+	{13, "TT_GAME_WINNER", "GAME3", false, "table tennis G3 game scores not carried by terminal payload"},
+	{13, "TT_GAME_WINNER", "GAME4", false, "table tennis G4 game scores not carried by terminal payload"},
+	{13, "TT_GAME_WINNER", "GAME5", false, "table tennis G5 game scores not carried by terminal payload"},
 }
 
 func init() {

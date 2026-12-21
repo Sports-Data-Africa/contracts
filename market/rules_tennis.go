@@ -88,6 +88,16 @@ func (r *TennisSetWinnerRule) Evaluate(state CanonicalEventState, bet BetSelecti
 		if state.TennisRetired {
 			return SettlementResult{Status: BetStatusVoid, PayoutFactor: 1.0, Settled: true, Timing: TimingPeriodEnd, Reason: "Player retired before set played", RequiredDomain: DomainGames, EvaluatedAt: time.Now()}
 		}
+		if state.IsFinished {
+			return SettlementResult{
+				Status:         BetStatusManualReview,
+				Settled:        false,
+				Timing:         TimingPeriodEnd,
+				Reason:         fmt.Sprintf("Missing authoritative TennisSets data for set %d on finished match", r.SetNumber),
+				RequiredDomain: DomainGames,
+				EvaluatedAt:    time.Now(),
+			}
+		}
 		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingPeriodEnd, RequiredDomain: DomainGames}
 	}
 
@@ -120,6 +130,23 @@ func (r *TennisTotalGamesRule) RequiredDomain() string { return DomainGames }
 func (r *TennisTotalGamesRule) Timing() string         { return TimingInstantIrreversible }
 
 func (r *TennisTotalGamesRule) Evaluate(state CanonicalEventState, bet BetSelection) SettlementResult {
+	if len(state.TennisSets) == 0 {
+		if state.TennisRetired && !state.IsFinished {
+			return SettlementResult{Status: BetStatusVoid, PayoutFactor: 1.0, Settled: true, Timing: TimingEventEnd, Reason: "Player retired before game threshold resolved", RequiredDomain: DomainGames, EvaluatedAt: time.Now()}
+		}
+		if state.IsFinished {
+			return SettlementResult{
+				Status:         BetStatusManualReview,
+				Settled:        false,
+				Timing:         TimingEventEnd,
+				Reason:         "Missing authoritative TennisSets game data on finished match (fail-closed)",
+				RequiredDomain: DomainGames,
+				EvaluatedAt:    time.Now(),
+			}
+		}
+		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainGames}
+	}
+
 	totalGames := 0
 	for _, s := range state.TennisSets {
 		totalGames += s.HomeGames + s.AwayGames
@@ -195,6 +222,16 @@ func (r *TennisGameHandicapRule) Evaluate(state CanonicalEventState, bet BetSele
 	}
 	if !state.IsFinished {
 		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingEventEnd, RequiredDomain: DomainGames}
+	}
+	if len(state.TennisSets) == 0 {
+		return SettlementResult{
+			Status:         BetStatusManualReview,
+			Settled:        false,
+			Timing:         TimingEventEnd,
+			Reason:         "Missing authoritative TennisSets game data for game handicap (fail-closed)",
+			RequiredDomain: DomainGames,
+			EvaluatedAt:    time.Now(),
+		}
 	}
 
 	homeGames, awayGames := 0, 0

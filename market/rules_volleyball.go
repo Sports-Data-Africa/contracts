@@ -90,11 +90,36 @@ func (r *VolleyballTotalPointsRule) Key() MarketRuleKey {
 func (r *VolleyballTotalPointsRule) RequiredDomain() string { return DomainPoints }
 func (r *VolleyballTotalPointsRule) Timing() string         { return TimingInstantIrreversible }
 
-func (r *VolleyballTotalPointsRule) Evaluate(state CanonicalEventState, bet BetSelection) SettlementResult {
-	totalPoints := 0
-	for _, p := range state.PeriodScores {
-		totalPoints += p.Home + p.Away
+func sumVolleyballSetPoints(periodScores map[string]ScoreData) (homePts, awayPts int, ok bool) {
+	count := 0
+	for k, p := range periodScores {
+		key := strings.ToUpper(strings.TrimSpace(k))
+		switch key {
+		case "S1", "S2", "S3", "S4", "S5", "SET1", "SET2", "SET3", "SET4", "SET5", "1", "2", "3", "4", "5", "P1", "P2", "P3", "P4", "P5":
+			homePts += p.Home
+			awayPts += p.Away
+			count++
+		}
 	}
+	return homePts, awayPts, count > 0
+}
+
+func (r *VolleyballTotalPointsRule) Evaluate(state CanonicalEventState, bet BetSelection) SettlementResult {
+	homePts, awayPts, hasSetPoints := sumVolleyballSetPoints(state.PeriodScores)
+	if !hasSetPoints {
+		if state.IsFinished {
+			return SettlementResult{
+				Status:         BetStatusManualReview,
+				Settled:        false,
+				Timing:         TimingEventEnd,
+				Reason:         "Missing authoritative Volleyball set point scores (fail-closed; FT set count excluded)",
+				RequiredDomain: DomainPoints,
+				EvaluatedAt:    time.Now(),
+			}
+		}
+		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainPoints}
+	}
+	totalPoints := homePts + awayPts
 
 	line := 182.5
 	if bet.Line != nil {
@@ -179,10 +204,16 @@ func (r *VolleyballPointHandicapRule) Evaluate(state CanonicalEventState, bet Be
 	if !state.IsFinished {
 		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingEventEnd, RequiredDomain: DomainPoints}
 	}
-	homePts, awayPts := 0, 0
-	for _, p := range state.PeriodScores {
-		homePts += p.Home
-		awayPts += p.Away
+	homePts, awayPts, hasSetPoints := sumVolleyballSetPoints(state.PeriodScores)
+	if !hasSetPoints {
+		return SettlementResult{
+			Status:         BetStatusManualReview,
+			Settled:        false,
+			Timing:         TimingEventEnd,
+			Reason:         "Missing authoritative Volleyball set point scores for point handicap (fail-closed)",
+			RequiredDomain: DomainPoints,
+			EvaluatedAt:    time.Now(),
+		}
 	}
 
 	spread := 0.0
@@ -246,13 +277,18 @@ func (r *VolleyballOddEvenRule) Evaluate(state CanonicalEventState, bet BetSelec
 	if !state.IsFinished {
 		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingEventEnd, RequiredDomain: DomainPoints}
 	}
-	tot := 0
-	for _, p := range state.PeriodScores {
-		tot += p.Home + p.Away
+	homePts, awayPts, hasSetPoints := sumVolleyballSetPoints(state.PeriodScores)
+	if !hasSetPoints {
+		return SettlementResult{
+			Status:         BetStatusManualReview,
+			Settled:        false,
+			Timing:         TimingEventEnd,
+			Reason:         "Missing authoritative Volleyball set point scores for odd/even points (fail-closed)",
+			RequiredDomain: DomainPoints,
+			EvaluatedAt:    time.Now(),
+		}
 	}
-	if tot == 0 {
-		tot = state.Score.Home + state.Score.Away
-	}
+	tot := homePts + awayPts
 	sel := strings.ToUpper(strings.TrimSpace(bet.SelectionCode))
 	isEven := tot%2 == 0
 	won := (isEven && (sel == "EVEN" || sel == "E")) || (!isEven && (sel == "ODD" || sel == "O"))

@@ -481,6 +481,7 @@ func (r *Football1UPRule) Evaluate(state CanonicalEventState, bet BetSelection) 
 	ftHome := state.Score.Home
 	ftAway := state.Score.Away
 
+	hasTimeline := state.EarlyPayout != nil && len(state.EarlyPayout.GoalTimeline) > 0
 	switch sel {
 	case "1":
 		if ftHome > ftAway {
@@ -490,6 +491,16 @@ func (r *Football1UPRule) Evaluate(state CanonicalEventState, bet BetSelection) 
 				Settled:        true,
 				Timing:         TimingEventEnd,
 				Reason:         fmt.Sprintf("FT Result Win: Home won %d-%d (1UP fallback)", ftHome, ftAway),
+				RequiredDomain: DomainScore,
+				EvaluatedAt:    time.Now().UTC(),
+			}
+		}
+		if !hasTimeline && ftHome > 0 {
+			return SettlementResult{
+				Status:         BetStatusManualReview,
+				Settled:        false,
+				Timing:         TimingEventEnd,
+				Reason:         fmt.Sprintf("Missing goal timeline on %d-%d FT result; cannot verify whether Home led 1UP (fail-closed)", ftHome, ftAway),
 				RequiredDomain: DomainScore,
 				EvaluatedAt:    time.Now().UTC(),
 			}
@@ -511,6 +522,16 @@ func (r *Football1UPRule) Evaluate(state CanonicalEventState, bet BetSelection) 
 				Settled:        true,
 				Timing:         TimingEventEnd,
 				Reason:         fmt.Sprintf("FT Result Win: Away won %d-%d (1UP fallback)", ftHome, ftAway),
+				RequiredDomain: DomainScore,
+				EvaluatedAt:    time.Now().UTC(),
+			}
+		}
+		if !hasTimeline && ftAway > 0 {
+			return SettlementResult{
+				Status:         BetStatusManualReview,
+				Settled:        false,
+				Timing:         TimingEventEnd,
+				Reason:         fmt.Sprintf("Missing goal timeline on %d-%d FT result; cannot verify whether Away led 1UP (fail-closed)", ftHome, ftAway),
 				RequiredDomain: DomainScore,
 				EvaluatedAt:    time.Now().UTC(),
 			}

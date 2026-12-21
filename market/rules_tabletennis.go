@@ -114,11 +114,41 @@ func (r *TableTennisTotalPointsRule) Key() MarketRuleKey {
 func (r *TableTennisTotalPointsRule) RequiredDomain() string { return DomainPoints }
 func (r *TableTennisTotalPointsRule) Timing() string         { return TimingInstantIrreversible }
 
-func (r *TableTennisTotalPointsRule) Evaluate(state CanonicalEventState, bet BetSelection) SettlementResult {
-	totalPts := 0
-	for _, g := range state.PeriodScores {
-		totalPts += g.Home + g.Away
+func sumTableTennisGamePoints(periodScores map[string]ScoreData) (homePts, awayPts int, ok bool) {
+	count := 0
+	for k, g := range periodScores {
+		key := strings.ToUpper(strings.TrimSpace(k))
+		switch key {
+		case "G1", "G2", "G3", "G4", "G5", "G6", "G7",
+			"GAME1", "GAME2", "GAME3", "GAME4", "GAME5", "GAME6", "GAME7",
+			"S1", "S2", "S3", "S4", "S5", "S6", "S7",
+			"SET1", "SET2", "SET3", "SET4", "SET5", "SET6", "SET7",
+			"1", "2", "3", "4", "5", "6", "7",
+			"P1", "P2", "P3", "P4", "P5", "P6", "P7":
+			homePts += g.Home
+			awayPts += g.Away
+			count++
+		}
 	}
+	return homePts, awayPts, count > 0
+}
+
+func (r *TableTennisTotalPointsRule) Evaluate(state CanonicalEventState, bet BetSelection) SettlementResult {
+	hPts, aPts, hasGamePoints := sumTableTennisGamePoints(state.PeriodScores)
+	if !hasGamePoints {
+		if state.IsFinished {
+			return SettlementResult{
+				Status:         BetStatusManualReview,
+				Settled:        false,
+				Timing:         TimingEventEnd,
+				Reason:         "Missing authoritative Table Tennis game point scores (fail-closed; FT game count excluded)",
+				RequiredDomain: DomainPoints,
+				EvaluatedAt:    time.Now(),
+			}
+		}
+		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingInstantIrreversible, RequiredDomain: DomainPoints}
+	}
+	totalPts := hPts + aPts
 
 	line := 74.5
 	if bet.Line != nil {
@@ -164,10 +194,16 @@ func (r *TableTennisPointHandicapRule) Evaluate(state CanonicalEventState, bet B
 	if !state.IsFinished {
 		return SettlementResult{Status: BetStatusOpen, Settled: false, Timing: TimingEventEnd, RequiredDomain: DomainPoints}
 	}
-	hPts, aPts := 0, 0
-	for _, g := range state.PeriodScores {
-		hPts += g.Home
-		aPts += g.Away
+	hPts, aPts, hasGamePoints := sumTableTennisGamePoints(state.PeriodScores)
+	if !hasGamePoints {
+		return SettlementResult{
+			Status:         BetStatusManualReview,
+			Settled:        false,
+			Timing:         TimingEventEnd,
+			Reason:         "Missing authoritative Table Tennis game point scores for point handicap (fail-closed)",
+			RequiredDomain: DomainPoints,
+			EvaluatedAt:    time.Now(),
+		}
 	}
 
 	spread := 0.0

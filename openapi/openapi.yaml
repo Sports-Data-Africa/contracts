@@ -1,229 +1,476 @@
 openapi: 3.0.3
 info:
   title: SportsData Africa B2B Client API
-  version: 2.0.0
-  description: Authoritative African sports data feeds, live streaming, and optional betting/settlement engine.
+  version: "2.4.0"
+  description: |
+    Public machine-readable contract for entitled B2B API keys (`X-API-Key`).
+    Market placement uses permanent **canonical** identities (`canonical_market_id`, `canonical_market_code`, `period`, `line_value` / `specifier`, `selection_code`) — not upstream provider market/selection IDs.
+
+    **Contract module version:** see `x-sda-contract-module` (shared Go contracts package).
+  x-sda-contract-module: "v1.4.1"
+  x-api-version: v1
+  x-contract-owner: Sports-Data Africa Platform/API Team
+  contact:
+    name: SportsData Africa Integrations
 servers:
   - url: https://api.sportsdata.africa/api/v1
-    description: Production API Gateway
+    description: Production gateway
   - url: https://sandbox.sportsdata.africa/api/v1
-    description: Sandbox Testing Gateway
+    description: Sandbox gateway
+
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: Discovery
+  - name: Fixtures
+  - name: Markets
+  - name: Live
+  - name: Betting
+  - name: Keys
+
 paths:
   /client/sports:
     get:
-      summary: List Available Sports
-      security:
-        - ApiKeyAuth: []
+      tags: [Discovery]
+      summary: List entitled sports
       responses:
-        '200':
-          description: List of entitled and active sports
-        '401':
-          description: Invalid or missing API key
-  /client/fixtures:
+        "200":
+          description: Sports available to the authenticated client
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /client/markets/catalog:
     get:
-      summary: Discover Fixtures
-      security:
-        - ApiKeyAuth: []
+      tags: [Markets]
+      summary: Canonical market catalog (permanent canonical_market_id manifest)
       parameters:
         - name: sport_id
           in: query
           schema:
             type: integer
-        - name: status
-          in: query
-          schema:
-            type: string
-            enum: [NOT_STARTED, IN_PLAY, FINISHED, POSTPONED]
-        - name: page
+      responses:
+        "200":
+          description: Catalog entries keyed by sport_id, canonical_market_code, period
+
+  /client/countries:
+    get:
+      tags: [Discovery]
+      summary: List countries (catalog metadata)
+      responses:
+        "200":
+          description: Country list
+
+  /client/sports/{sportId}/countries:
+    get:
+      tags: [Discovery]
+      summary: List countries for a sport
+      parameters:
+        - $ref: "#/components/parameters/SportIdPath"
+      responses:
+        "200":
+          description: Country list
+
+  /client/leagues:
+    get:
+      tags: [Discovery]
+      summary: List competitions / leagues
+      parameters:
+        - name: sport_id
           in: query
           schema:
             type: integer
-            default: 1
-        - name: page_size
+        - name: country_code
           in: query
           schema:
+            type: string
+      responses:
+        "200":
+          description: Competition list
+
+  /client/sports/{sportId}/leagues:
+    get:
+      tags: [Discovery]
+      summary: List leagues for a sport
+      parameters:
+        - $ref: "#/components/parameters/SportIdPath"
+      responses:
+        "200":
+          description: Competition list
+
+  /client/leagues/{competitionId}/fixtures:
+    get:
+      tags: [Fixtures]
+      summary: Fixtures for one competition
+      parameters:
+        - name: competitionId
+          in: path
+          required: true
+          schema:
             type: integer
-            default: 50
+            format: int64
+        - $ref: "#/components/parameters/FixtureStatusQuery"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
       responses:
-        '200':
-          description: Paginated list of fixtures
-  /client/fixtures/{fixtureId}/markets:
+        "200":
+          description: Paginated fixtures
+
+  /client/preferences/leagues:
     get:
-      summary: Get Fixture Odds & Markets
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - name: fixtureId
-          in: path
-          required: true
-          schema:
-            type: string
+      tags: [Discovery]
+      summary: Get client league preferences
       responses:
-        '200':
-          description: Active markets and selection odds
-  /client/fixtures/{fixtureId}/result:
-    get:
-      summary: Get Certified Match Result
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - name: fixtureId
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Certified final score and period scores
-        '404':
-          description: Match not yet finalized or certified
-  /client/ws-token:
+        "200":
+          description: Preference payload
     post:
-      summary: Request WebSocket Handshake Token
-      security:
-        - ApiKeyAuth: []
-      responses:
-        '200':
-          description: Short-lived token for WebSocket connection
-  /client/bets:
-    post:
-      summary: Place Sports Bet (Option 2 Only)
-      security:
-        - ApiKeyAuth: []
-      parameters:
-        - name: Idempotency-Key
-          in: header
-          required: false
-          description: Optional if X-Idempotency-Key header or idempotency_key/external_bet_id in body is supplied.
-          schema:
-            type: string
+      tags: [Discovery]
+      summary: Update client league preferences
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [external_bet_id, stake, selections]
-              properties:
-                idempotency_key:
-                  type: string
-                external_bet_id:
-                  type: string
-                stake:
-                  type: number
-                selections:
-                  type: array
-                  items:
-                    type: object
-                    required: [fixture_id, provider_market_id, provider_selection_id, odds]
-                    properties:
-                      fixture_id:
-                        type: integer
-                      canonical_fixture_id:
-                        type: string
-                      provider_market_id:
-                        type: integer
-                      provider_selection_id:
-                        type: integer
-                      market_type:
-                        type: string
-                      canonical_market_code:
-                        type: string
-                        example: FB_1X2
-                      period:
-                        type: string
-                        example: FT
-                      specifier:
-                        type: string
-                        example: total=2.5
-                      line_value:
-                        type: number
-                        example: 2.5
-                      selection_name:
-                        type: string
-                      selection_code:
-                        type: string
-                      odds:
-                        type: number
-                      odds_version:
-                        type: integer
-                      market_version:
-                        type: integer
-                      selection_version:
-                        type: integer
-                      contract_version:
-                        type: integer
       responses:
-        '200':
-          description: Bet accepted (or idempotent replay)
-        '400':
-          description: Invalid payload, missing selections, or ambiguous market identity
-        '403':
-          description: Forbidden on FEED_ONLY plan or exposure limit exceeded
-        '404':
-          description: Fixture unavailable or not found
-        '409':
-          description: Odds changed beyond tolerance or market suspended
-        '503':
-          description: Live data stale or service unavailable
+        "200":
+          description: Updated preferences
+
+  /client/fixtures:
+    get:
+      tags: [Fixtures]
+      summary: Discover fixtures
+      parameters:
+        - name: sport_id
+          in: query
+          schema:
+            type: integer
+        - name: competition_id
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - $ref: "#/components/parameters/FixtureStatusQuery"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
+      responses:
+        "200":
+          description: Paginated fixtures (`fixture_id` int64, `canonical_fixture_id` string)
+
+  /client/fixtures/{fixtureId}:
+    get:
+      tags: [Fixtures]
+      summary: Fixture detail
+      parameters:
+        - $ref: "#/components/parameters/FixtureIdPath"
+      responses:
+        "200":
+          description: Fixture metadata
+        "404":
+          description: Not found
+
+  /client/fixtures/{fixtureId}/markets:
+    get:
+      tags: [Markets]
+      summary: Markets and odds for a fixture
+      parameters:
+        - $ref: "#/components/parameters/FixtureIdPath"
+      responses:
+        "200":
+          description: Markets with canonical_market_id, selection_code, odds, version fields
+
+  /client/fixtures/{fixtureId}/lineups:
+    get:
+      tags: [Fixtures]
+      summary: Lineups (when available)
+      parameters:
+        - $ref: "#/components/parameters/FixtureIdPath"
+      responses:
+        "200":
+          description: Lineup payload
+
+  /client/fixtures/{fixtureId}/result:
+    get:
+      tags: [Fixtures]
+      summary: Certified match result
+      parameters:
+        - $ref: "#/components/parameters/FixtureIdPath"
+      responses:
+        "200":
+          description: Certified scores / periods
+        "404":
+          description: Not finalized
+
+  /client/ws-token:
+    post:
+      tags: [Live]
+      summary: Issue short-lived WebSocket token
+      description: |
+        Connect to `wss://{host}/api/v1/client/ws/live` with the returned token (query `token=` or as documented for your environment).
+      responses:
+        "200":
+          description: Token payload
+
+  /client/live/stream:
+    get:
+      tags: [Live]
+      summary: Server-sent / streaming odds feed (entitled clients)
+      responses:
+        "200":
+          description: Stream opened
+
+  /client/bet-builder/config:
+    get:
+      tags: [Betting]
+      summary: Bet Builder configuration (when enabled for tenant)
+      responses:
+        "200":
+          description: Allowlisted markets and limits
+
+  /client/bet-builder/quote:
+    post:
+      tags: [Betting]
+      summary: Request signed Bet Builder quote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Signed quote_token
+
+  /client/bets:
+    post:
+      tags: [Betting]
+      summary: Place bet (single, accumulator, or bet builder)
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/B2BBetRequest"
+      responses:
+        "200":
+          description: Accepted or idempotent replay
+        "400":
+          description: Invalid identity / payload
+        "403":
+          description: Entitlement or plan restriction
+        "409":
+          description: Odds changed beyond tolerance
+        "503":
+          description: Live state stale or feed unavailable
+    get:
+      tags: [Betting]
+      summary: List client bets
+      parameters:
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
+      responses:
+        "200":
+          description: Paginated bet list
+
   /client/bets/{ticketId}:
     get:
-      summary: Query Settlement Ticket Status Alias (Option 2 Only)
-      security:
-        - ApiKeyAuth: []
+      tags: [Betting]
+      summary: Bet / ticket status (alias)
       parameters:
-        - name: ticketId
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/TicketIdPath"
       responses:
-        '200':
-          description: Ticket settlement decision and graded legs
-        '404':
-          description: Ticket not found
+        "200":
+          description: Ticket detail
+        "404":
+          description: Not found
+
   /client/settlements/{ticketId}:
     get:
-      summary: Query Settlement Ticket Status (Option 2 Only)
-      security:
-        - ApiKeyAuth: []
+      tags: [Betting]
+      summary: Settlement status for a ticket
       parameters:
-        - name: ticketId
+        - $ref: "#/components/parameters/TicketIdPath"
+      responses:
+        "200":
+          description: Graded legs and payout metadata
+
+  /client/keys:
+    get:
+      tags: [Keys]
+      summary: List API keys (metadata only)
+      responses:
+        "200":
+          description: Key list
+    post:
+      tags: [Keys]
+      summary: Create scoped API key
+      responses:
+        "201":
+          description: Key created (secret shown once)
+
+  /client/keys/{keyId}/rotate:
+    post:
+      tags: [Keys]
+      summary: Rotate API key
+      parameters:
+        - name: keyId
           in: path
           required: true
           schema:
             type: string
       responses:
-        '200':
-          description: Ticket settlement decision and graded legs
-  /client/sandbox/generate:
-    post:
-      summary: Generate Synthetic Match (Sandbox Only)
-      security:
-        - ApiKeyAuth: []
+        "200":
+          description: Rotated key material
+
+  /client/keys/{keyId}:
+    delete:
+      tags: [Keys]
+      summary: Revoke API key
+      parameters:
+        - name: keyId
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
-        '201':
-          description: Synthetic match generated
-        '429':
-          description: Daily sport quota exceeded
-  /client/keys:
-    get:
-      summary: List Client API Keys
-      security:
-        - ApiKeyAuth: []
-      responses:
-        '200':
-          description: Active API keys
-    post:
-      summary: Create Scoped API Key
-      security:
-        - ApiKeyAuth: []
-      responses:
-        '201':
-          description: API key generated
+        "200":
+          description: Revoked
+
 components:
   securitySchemes:
     ApiKeyAuth:
       type: apiKey
       in: header
       name: X-API-Key
+
+  parameters:
+    SportIdPath:
+      name: sportId
+      in: path
+      required: true
+      schema:
+        type: integer
+    FixtureIdPath:
+      name: fixtureId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    TicketIdPath:
+      name: ticketId
+      in: path
+      required: true
+      schema:
+        type: string
+    PageQuery:
+      name: page
+      in: query
+      schema:
+        type: integer
+        default: 1
+    PageSizeQuery:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        default: 50
+    FixtureStatusQuery:
+      name: status
+      in: query
+      description: |
+        Lifecycle filter. Use `NOT_STARTED` or `PREMATCH` for upcoming catalog, `LIVE` or `IN_PLAY` for in-play (Redis-backed).
+      schema:
+        type: string
+        enum: [NOT_STARTED, PREMATCH, LIVE, IN_PLAY, FINISHED, POSTPONED]
+        default: NOT_STARTED
+    IdempotencyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Optional when `idempotency_key` or `external_bet_id` is present in the JSON body.
+
+  responses:
+    Unauthorized:
+      description: Invalid or missing API key
+
+  schemas:
+    B2BBetLegRequest:
+      type: object
+      required: [fixture_id, odds]
+      properties:
+        fixture_id:
+          type: integer
+          format: int64
+        canonical_fixture_id:
+          type: string
+        canonical_market_id:
+          type: integer
+          description: Permanent catalog ID from /client/markets/catalog
+        canonical_market_code:
+          type: string
+          example: FB_1X2
+        period:
+          type: string
+          example: FT
+        specifier:
+          type: string
+          example: total=2.5
+        line_value:
+          type: number
+        selection_code:
+          type: string
+          example: HOME
+        selection_name:
+          type: string
+        odds:
+          type: number
+        odds_version:
+          type: integer
+          format: int64
+        market_version:
+          type: integer
+          format: int64
+        selection_version:
+          type: integer
+          format: int64
+        contract_version:
+          type: integer
+      description: |
+        Identify the market with `canonical_market_id` (preferred) or `canonical_market_code` + `period` + line/specifier, and the selection with `selection_code`.
+        Do not rely on `provider_market_id` / `provider_selection_id` on the public integration boundary.
+
+    B2BBetRequest:
+      type: object
+      required: [external_bet_id, stake, selections]
+      properties:
+        idempotency_key:
+          type: string
+        external_bet_id:
+          type: string
+        bet_type:
+          type: string
+          enum: [SINGLE, ACCUMULATOR, MULTI, BET_BUILDER, SGM]
+        stake:
+          type: number
+        odds_change_policy:
+          type: string
+          enum: [NONE, HIGHER, ANY]
+        accept_odds_changes:
+          type: boolean
+        selections:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/B2BBetLegRequest"
+        sgm_groups:
+          type: array
+          items:
+            type: object
+            properties:
+              sgm_group_id:
+                type: string
+              quote_token:
+                type: string

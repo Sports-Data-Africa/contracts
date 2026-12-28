@@ -43,7 +43,15 @@ SportsData Africa enforces a strict separation between **Fixture Identity**, **L
 ```bash
 cd contracts
 go test -v ./...
+go test ./openapi/...   # public OpenAPI paths vs prematch client router
 ```
+
+### OpenAPI & published docs
+
+- **Canonical spec:** `contracts/openapi/openapi.yaml` (B2B client surface; canonical bet identity on the wire).
+- **Generate JSON + Postman:** `cd scripts/openapi && npm ci && npm run generate`
+- **Published site:** `docs-service/public/` (generated downloads only — do not hand-edit `openapi.json` there).
+- **Ownership:** `docs/CONTRACT_ARTIFACTS.md`
 
 ---
 

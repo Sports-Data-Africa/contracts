@@ -117,6 +117,17 @@ func (g *GRPCAuthValidator) ValidateWSToken(ctx context.Context, token string) (
 	authCtx := mapAuthorityFromWSTokenResponse(resp)
 	authCtx.AuthMethod = "WS_TOKEN"
 	authCtx.ExpiresAt = time.Unix(resp.ExpiresAtUnix, 0)
+
+	// Enrich WS token context with authoritative IP allowlist & rate limit (matches ValidateAPIKey).
+	if entResp, entErr := g.client.GetClientEntitlements(ctx, &authv1.GetClientEntitlementsRequest{ClientId: resp.ClientId}); entErr == nil && entResp != nil {
+		if len(entResp.IpAllowlist) > 0 {
+			authCtx.IPAllowlist = append([]string(nil), entResp.IpAllowlist...)
+		}
+		if entResp.RateLimitRpm > 0 {
+			authCtx.RateLimitRPM = int(entResp.RateLimitRpm)
+		}
+	}
+
 	return authCtx, nil
 }
 

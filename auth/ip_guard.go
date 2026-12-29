@@ -188,10 +188,22 @@ func CheckIPAllowlist(clientIP string, allowlist []string, isProduction bool) (b
 	return false, "IP_NOT_IN_ALLOWLIST"
 }
 
-// IPGuardMode returns "enforce" or "observe" (default "observe" for safe staged rollout).
+// IPGuardMode returns "enforce" or "observe".
+// In production (APP_ENV/ENVIRONMENT/GO_ENV=production), it defaults to "enforce" (fail-closed)
+// unless explicitly overridden with IP_ALLOWLIST_ENFORCEMENT_MODE=observe.
+// In non-production environments, it defaults to "observe" unless set to "enforce".
 func IPGuardMode() string {
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("IP_ALLOWLIST_ENFORCEMENT_MODE")), "enforce") {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("IP_ALLOWLIST_ENFORCEMENT_MODE"))) {
+	case "enforce":
 		return "enforce"
+	case "observe":
+		return "observe"
+	}
+	for _, envKey := range []string{"APP_ENV", "ENVIRONMENT", "GO_ENV"} {
+		v := strings.ToLower(strings.TrimSpace(os.Getenv(envKey)))
+		if v == "production" || v == "prod" {
+			return "enforce"
+		}
 	}
 	return "observe"
 }

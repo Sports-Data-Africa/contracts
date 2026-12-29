@@ -93,3 +93,24 @@ func TestEnforceIPPolicy_StagedObserveAndClientRollout(t *testing.T) {
 		t.Fatalf("global enforce unexpected: allowed=%v enforced=%v reason=%s", allowed, enforced, reason)
 	}
 }
+
+func TestIPGuardMode_ProductionDefaultsToEnforce(t *testing.T) {
+	t.Setenv("IP_ALLOWLIST_ENFORCEMENT_MODE", "")
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("ENVIRONMENT", "")
+	t.Setenv("GO_ENV", "")
+
+	if got := IPGuardMode(); got != "enforce" {
+		t.Fatalf("production must default to enforce, got %q", got)
+	}
+	allowed, enforced, reason := EnforceIPPolicy("CLIENT_PROD", "192.0.2.5", []string{"203.0.113.10/32"}, true)
+	if allowed || !enforced || reason != "IP_NOT_IN_ALLOWLIST" {
+		t.Fatalf("production default enforce unexpected: allowed=%v enforced=%v reason=%s", allowed, enforced, reason)
+	}
+
+	// Explicit override to observe still works for controlled rollouts
+	t.Setenv("IP_ALLOWLIST_ENFORCEMENT_MODE", "observe")
+	if got := IPGuardMode(); got != "observe" {
+		t.Fatalf("explicit observe override failed, got %q", got)
+	}
+}

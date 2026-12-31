@@ -207,6 +207,12 @@ paths:
       summary: Issue short-lived WebSocket token
       description: |
         Connect to `wss://{host}/api/v1/client/ws/live` with the returned token (query `token=` or as documented for your environment).
+
+        **Live Feed Consistency Rules (all client stacks):**
+        - **Order by `canonical_sequence`**, not score magnitude: reject strictly older out-of-order updates (`incoming.canonical_sequence < last_accepted`), and preserve your stored score when a partial payload omits score fields.
+        - **Accept score decreases on newer sequences**: VAR disallowed goals and official provider corrections can legitimately lower a team's score (e.g. `3-0` -> `2-0` -> `2-3`).
+        - **Do not auto-end matches at `minute >= 90` or fixed kickoff age**: keep actively updating fixtures live through stoppage time (`45+9'`, `90+7'`) and Extra Time until an authoritative terminal event (`FIXTURE_END` / `status: "FINISHED"`).
+        - **Stale-feed fallback**: only expire a live fixture without a terminal event when upstream updates stop arriving (recommended threshold: `> 3 minutes` without updates; hard football safety ceiling `165 minutes` from kickoff).
       responses:
         "200":
           description: Token payload

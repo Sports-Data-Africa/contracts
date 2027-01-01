@@ -39,6 +39,8 @@ func (g *GRPCAuthValidator) RefreshClientAuthority(ctx context.Context, clientID
 		Plan:          resp.Plan,
 		Scopes:        resp.Scopes,
 		AllowedSports: resp.AllowedSports,
+		IPAllowlist:   append([]string(nil), resp.IpAllowlist...),
+		RateLimitRPM:  int(resp.RateLimitRpm),
 		AuthMethod:    "CLIENT_AUTHORITY_REFRESH",
 	}
 	applyAuthoritySnapshot(ac, resp.Authority)
